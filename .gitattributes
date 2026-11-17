@@ -1,0 +1,8 @@
+# Los scripts de Linux deben tener saltos de línea LF. Con CRLF fallan con errores como
+#   $'\r': command not found
+*.sh   text eol=lf
+*.conf text eol=lf
+*.sql  text eol=lf
+# Los scripts de Windows, con CRLF.
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf

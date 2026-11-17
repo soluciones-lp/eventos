@@ -1,0 +1,25 @@
+{
+  "name": "entradasya-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Interfaz web de EntradasYa v1 (cliente, organizador y portero)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "html5-qrcode": "2.3.8",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.11"
+  }
+}

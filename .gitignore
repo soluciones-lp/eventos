@@ -1,0 +1,26 @@
+# Red de seguridad para todo el repositorio (cada servicio tiene además su propio .gitignore).
+
+# Secretos: NUNCA al repositorio. Solo se sube .env.example.
+.env
+.env.*
+!.env.example
+
+# Dependencias y entornos (se instalan en cada máquina)
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Compilados y generados
+dist/
+bin/
+*.exe
+storage/
+
+# Varios
+.pids
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
