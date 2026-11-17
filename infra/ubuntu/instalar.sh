@@ -4,7 +4,10 @@
 # sin cambiar contraseñas ni borrar datos.
 #
 # Uso (como root):
-#   sudo bash instalar.sh [carpeta-del-proyecto]
+#   sudo bash instalar.sh [carpeta-del-proyecto]                    → instala o actualiza TODO
+#   sudo bash instalar.sh --solo <servicio> [carpeta-del-proyecto]  → actualiza solo ese servicio
+#       <servicio>: auth | events | orders | payments | tickets | notifications | checkin | web
+#       (es lo que usan los pipelines de .github/workflows; requiere una instalación completa previa)
 # Por defecto la carpeta es la del repositorio que contiene este script.
 #
 # Variables opcionales:
@@ -16,6 +19,11 @@ set -euo pipefail
 # solo de Linux para no compilar con herramientas de Windows por accidente.
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
+SOLO=""
+if [[ "${1:-}" == "--solo" ]]; then
+  SOLO="${2:-}"
+  shift 2 || true
+fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${1:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 PUBLIC_URL="${PUBLIC_URL:-http://localhost}"
@@ -38,6 +46,18 @@ falla(){ printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || falla "ejecuta este script como root: sudo bash $0"
 [[ -d "$SRC/servicios" ]] || falla "no encuentro $SRC/servicios. Pasa la carpeta del proyecto como primer argumento."
+if [[ -n "$SOLO" ]]; then
+  [[ " ${ALL_SERVICES[*]} web " == *" $SOLO "* ]] || falla "servicio desconocido: '$SOLO'. Usa: ${ALL_SERVICES[*]} web"
+  for b in psql nginx go /usr/local/bin/node /usr/local/bin/mailpit; do
+    command -v "$b" >/dev/null || falla "falta $b: ejecuta primero la instalación completa (sin --solo)"
+  done
+fi
+# toca <servicio>: ¿este paso aplica? Siempre en la instalación completa; con --solo, solo para ese servicio.
+toca() { [[ -z "$SOLO" || "$SOLO" == "$1" ]]; }
+
+if [[ -n "$SOLO" ]]; then
+  printf '\033[1mActualizando solo: %s\033[0m (desde %s)\n' "$SOLO" "$SRC"
+else
 
 # ---------------------------------------------------------------------------
 paso "1/9 Paquetes del sistema (PostgreSQL, Nginx, Go, Python)"
@@ -69,6 +89,8 @@ if ! /usr/local/bin/mailpit version 2>/dev/null | grep -q "$MAILPIT_VERSION"; th
 fi
 ok "$(/usr/local/bin/mailpit version | head -1)"
 
+fi  # fin de los pasos 1 a 3 (solo en la instalación completa)
+
 # ---------------------------------------------------------------------------
 paso "4/9 Usuario del sistema y carpetas"
 id "$SVC_USER" &>/dev/null || useradd --system --home-dir "$APP" --shell /usr/sbin/nologin "$SVC_USER"
@@ -80,12 +102,20 @@ ok "usuario $SVC_USER · código en $APP · configuración en $ETC · PDF en $DA
 # ---------------------------------------------------------------------------
 paso "5/9 Copiar el código desde $SRC"
 # Lo que se genera en cada máquina (node_modules, .venv, binarios, .env de Windows) NO se copia.
-rsync -a --delete \
-  --exclude node_modules --exclude .venv --exclude __pycache__ --exclude dist --exclude storage \
-  --exclude .env --exclude '*.exe' --exclude '/payments/payments' --exclude '/checkin/checkin' --exclude bin --exclude /web \
-  "$SRC/servicios/" "$APP/servicios/"
-chown -R "$SVC_USER:$SVC_USER" "$APP"
-ok "servicios copiados"
+EXCLUIR=(--exclude node_modules --exclude .venv --exclude __pycache__ --exclude dist --exclude storage
+         --exclude .env --exclude '*.exe' --exclude '/payments/payments' --exclude '/checkin/checkin' --exclude bin)
+if [[ -z "$SOLO" ]]; then
+  rsync -a --delete "${EXCLUIR[@]}" --exclude /web "$SRC/servicios/" "$APP/servicios/"
+  chown -R "$SVC_USER:$SVC_USER" "$APP"
+  ok "servicios copiados"
+elif [[ "$SOLO" != web ]]; then
+  mkdir -p "$APP/servicios/$SOLO"
+  rsync -a --delete "${EXCLUIR[@]}" "$SRC/servicios/$SOLO/" "$APP/servicios/$SOLO/"
+  chown -R "$SVC_USER:$SVC_USER" "$APP/servicios/$SOLO"
+  ok "$SOLO copiado"
+else
+  ok "la web se copia en el paso 8"
+fi
 
 # ---------------------------------------------------------------------------
 paso "6/9 Secretos y variables de entorno"
@@ -124,6 +154,7 @@ paso "7/9 PostgreSQL: una base y un usuario por servicio"
 systemctl enable --now postgresql >/dev/null 2>&1
 as_pg() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qAt "$@"; }
 for s in "${DB_SERVICES[@]}"; do
+  toca "$s" || continue
   if [[ -z "$(as_pg -c "SELECT 1 FROM pg_roles WHERE rolname='${s}_user'")" ]]; then
     as_pg -c "CREATE ROLE ${s}_user LOGIN PASSWORD '${DBPASS[$s]}'"
   else
@@ -145,25 +176,30 @@ done
 paso "8/9 Dependencias y compilación (como el usuario $SVC_USER)"
 como() { runuser -u "$SVC_USER" -- env HOME="$APP" PATH="$PATH" GOCACHE="$APP/.cache/go-build" GOPATH="$APP/go" bash -c "$1"; }
 for s in auth notifications orders; do
+  toca "$s" || continue
   como "cd '$APP/servicios/$s' && npm ci --omit=dev --no-audit --no-fund --loglevel=error" >/dev/null
   ok "$s: npm ci"
 done
 for s in events tickets; do
+  toca "$s" || continue
   como "cd '$APP/servicios/$s' && python3 -m venv .venv && .venv/bin/pip install -q --disable-pip-version-check -r requirements.txt"
   ok "$s: .venv"
 done
 for s in payments checkin; do
+  toca "$s" || continue
   # CGO_ENABLED=0: los servicios no usan C. Sin esto, si gcc está instalado pero falta libc6-dev,
   # la compilación falla con "fatal error: errno.h: No such file or directory".
   como "cd '$APP/servicios/$s' && mkdir -p bin && CGO_ENABLED=0 go build -o bin/$s ."
   ok "$s: go build"
 done
 # La web: VITE_USE_MOCKS=false se fija al compilar (las variables VITE_* quedan dentro del build).
-rsync -a --delete --exclude node_modules --exclude dist --exclude .env "$SRC/servicios/web/" "$APP/web/"
-chown -R "$SVC_USER:$SVC_USER" "$APP/web"
-como "cd '$APP/web' && npm ci --no-audit --no-fund --loglevel=error && VITE_USE_MOCKS=false VITE_REAL_SERVICES= npm run build --silent" >/dev/null
-rsync -a --delete "$APP/web/dist/" "$WWW/"
-ok "web compilada en $WWW"
+if toca web; then
+  rsync -a --delete --exclude node_modules --exclude dist --exclude .env "$SRC/servicios/web/" "$APP/web/"
+  chown -R "$SVC_USER:$SVC_USER" "$APP/web"
+  como "cd '$APP/web' && npm ci --no-audit --no-fund --loglevel=error && VITE_USE_MOCKS=false VITE_REAL_SERVICES= npm run build --silent" >/dev/null
+  rsync -a --delete "$APP/web/dist/" "$WWW/"
+  ok "web compilada en $WWW"
+fi
 
 # ---------------------------------------------------------------------------
 paso "9/9 Servicios de systemd y Nginx"
@@ -212,20 +248,25 @@ unidad checkin       "$S/checkin"       "$S/checkin/bin/checkin"
 
 systemctl daemon-reload
 systemctl enable entradasya-mailpit "${ALL_SERVICES[@]/#/entradasya-}" >/dev/null 2>&1
-systemctl restart entradasya-mailpit "${ALL_SERVICES[@]/#/entradasya-}"
-
-install -m 644 "$SRC/infra/nginx/entradasya.conf" /etc/nginx/sites-available/entradasya
-ln -sf /etc/nginx/sites-available/entradasya /etc/nginx/sites-enabled/entradasya
-rm -f /etc/nginx/sites-enabled/default
-nginx -t 2>&1 | sed 's/^/    /'
-systemctl enable nginx >/dev/null 2>&1
-systemctl reload nginx 2>/dev/null || systemctl restart nginx
+if [[ -z "$SOLO" ]]; then
+  systemctl restart entradasya-mailpit "${ALL_SERVICES[@]/#/entradasya-}"
+  install -m 644 "$SRC/infra/nginx/entradasya.conf" /etc/nginx/sites-available/entradasya
+  ln -sf /etc/nginx/sites-available/entradasya /etc/nginx/sites-enabled/entradasya
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t 2>&1 | sed 's/^/    /'
+  systemctl enable nginx >/dev/null 2>&1
+  systemctl reload nginx 2>/dev/null || systemctl restart nginx
+elif [[ "$SOLO" != web ]]; then
+  systemctl restart "entradasya-$SOLO"
+  ok "entradasya-$SOLO reiniciado"
+fi
 
 # ---------------------------------------------------------------------------
 paso "Comprobación"
 declare -A PORT=([auth]=3001 [events]=3002 [orders]=3003 [payments]=3004 [tickets]=3005 [notifications]=3006 [checkin]=3007)
 todo_ok=1
 for s in "${ALL_SERVICES[@]}"; do
+  toca "$s" || continue
   estado=000
   for _ in $(seq 1 20); do
     estado=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT[$s]}/health" || true)

@@ -131,6 +131,17 @@ Ensayo del despliegue en un Ubuntu 26.04.1 LTS dentro de WSL 2, antes de tener e
 - **Solución:** en `infra/nginx/entradasya.conf`, una regla `location /api/ { return 404 '{"error":"NOT_FOUND",...}'; }`. Las rutas más específicas (`/api/auth`, `/api/events`…) siguen ganando.
 - **Nota:** justo después de `systemctl reload nginx`, las peticiones pueden seguir atendiéndose unos instantes con la configuración vieja. Conviene esperar un segundo antes de probar.
 
+### D-09 · El runner avisa `Unable to locate package libicu80` al instalarse
+- **Fecha:** 17/11/2026 · **Tipo:** instalación
+- **Síntoma:** `instalar-runner.sh` muestra `E: Unable to locate package libicu80` y `libicu79`, pero termina bien.
+- **Causa:** `installdependencies.sh` del runner de GitHub (v2.338.2) prueba varios nombres de la librería ICU, empezando por los más nuevos. Ubuntu 26.04 trae `libicu78`.
+- **Comprobación:** `dpkg -l | grep libicu` muestra `libicu78`, y el log del runner dice `Listening for Jobs`. No hay que hacer nada.
+
+### D-10 · Runner propio y repositorio público
+- **Fecha:** 17/11/2026 · **Tipo:** despliegue
+- **Riesgo:** con un runner propio (self-hosted) en un repositorio **público**, cualquiera puede abrir un pull request con un pipeline que se ejecutaría en nuestra máquina.
+- **Medida tomada:** el repositorio se pasó a **privado** antes de registrar el runner. Además, el usuario `github-runner` solo puede ejecutar como root `instalar.sh` (`/etc/sudoers.d/entradasya-deploy`).
+
 ### D-07 · Resultado del ensayo
 - **Fecha:** 17/11/2026
 - 7 servicios + Mailpit como servicios de systemd, con el usuario `entradasya`. Nginx 1.28, PostgreSQL 18.6, Go 1.26.8, Python 3.14.4 y Node 24.21.0.

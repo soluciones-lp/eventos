@@ -32,6 +32,43 @@ Variables opcionales:
 - `PUBLIC_URL=http://<ip-del-servidor>`: la dirección del enlace "Mis entradas" en el correo. Por defecto, `http://localhost`.
 - `NODE_VERSION=24.21.0`: la versión de Node.js que se descarga de nodejs.org (Node no está en los repositorios de Ubuntu 26.04).
 
+## Pipeline de despliegue (criterio de aceptación 4)
+
+Cada servicio tiene su pipeline en [`.github/workflows/`](../../.github/workflows/). Cuando llega a `main` un cambio en `servicios/<servicio>/`, GitHub Actions:
+
+1. Descarga el repositorio en el servidor.
+2. Verifica el código: sintaxis en Node y Python; `gofmt` y `go vet` en Go.
+3. Ejecuta `instalar.sh --solo <servicio>`: copia el código, instala las dependencias, compila, reinicia **solo ese servicio** y comprueba su `/health`. Si el chequeo falla, el pipeline sale en rojo.
+
+| Archivo | Se activa con cambios en | Grupo |
+|---|---|---|
+| `web.yml` | `servicios/web/**` | 1 |
+| `auth.yml` | `servicios/auth/**` | 2 |
+| `events.yml` | `servicios/events/**` | 3 |
+| `orders.yml` | `servicios/orders/**` | 4 |
+| `payments.yml` | `servicios/payments/**` | 5 |
+| `tickets.yml` | `servicios/tickets/**` | 6 |
+| `notifications.yml` | `servicios/notifications/**` | 7 |
+| `checkin.yml` | `servicios/checkin/**` | 8 |
+| `todo.yml` | `infra/**` (Nginx, instalador): instalación completa | Todos |
+
+Todos se pueden lanzar a mano desde la pestaña **Actions → (pipeline) → Run workflow**.
+
+### El runner
+
+GitHub no puede entrar al servidor desde internet (y menos a un WSL), así que el servidor tiene un **runner propio** que se conecta a GitHub y espera trabajos. Se instala una sola vez:
+
+1. En GitHub: **Settings → Actions → Runners → New self-hosted runner**, Linux x64. Copia el valor de `--token` de la línea `./config.sh ...` (vence en 1 hora).
+2. En el servidor:
+   ```bash
+   sudo bash infra/ubuntu/instalar-runner.sh https://github.com/<usuario>/<repositorio>
+   ```
+   Pide el token, sin mostrarlo en pantalla.
+
+El runner corre como el usuario `github-runner`. Lo **único** que puede hacer como root es ejecutar `instalar.sh` del repositorio descargado (regla en `/etc/sudoers.d/entradasya-deploy`).
+
+⚠️ **Usa el runner propio solo con un repositorio privado.** En un repositorio público, cualquiera puede abrir un pull request con un pipeline que se ejecutaría en tu servidor. GitHub lo advierte en su documentación de runners propios.
+
 ## Comandos útiles
 
 ```bash
