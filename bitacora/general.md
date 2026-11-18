@@ -118,6 +118,8 @@ Ensayo del despliegue en un Ubuntu 26.04.1 LTS dentro de WSL 2, antes de tener e
 - **Síntoma:** desde Windows, `http://localhost/api/events` responde `404`, aunque dentro de Ubuntu `curl http://127.0.0.1/api/events` responde `200`.
 - **Causa:** el puerto 80 de Windows lo ocupa `httpd` (Apache, por ejemplo de XAMPP), y Windows atiende `localhost:80` antes de reenviarlo a WSL.
 - **Solución:** entrar por la IP de Ubuntu: `hostname -I` dentro de Ubuntu (por ejemplo, `http://172.20.168.195`). La IP puede cambiar al reiniciar WSL. Otra opción es detener Apache mientras se prueba.
+- **Se repitió (18/11/2026)** al instalar en una segunda máquina (`laptop-fpl`), que también tiene XAMPP. Opciones: entrar por la IP de Ubuntu, detener Apache en el XAMPP Control Panel, o mover Apache a otro puerto (`Listen 8081` en `httpd.conf`).
+- **Para no repetirlo:** antes de instalar en WSL, revisar si algo usa el puerto 80 de Windows: `Get-NetTCPConnection -LocalPort 80 -State Listen`.
 
 ### D-06 · Saltos de línea de Windows en los scripts de Linux (prevención)
 - **Fecha:** 17/11/2026 · **Tipo:** despliegue
