@@ -155,6 +155,11 @@ Ensayo del despliegue en un Ubuntu 26.04.1 LTS dentro de WSL 2, antes de tener e
 - **Causa:** el runner v2.338 renombra su archivo de registro de `.runner` a `.runner_migrated` (y `.credentials` a `.credentials_migrated`). Solo se había borrado `.runner`.
 - **Solución:** `sudo ./svc.sh uninstall && sudo rm -f .runner* .credentials* .service` en `/opt/actions-runner`. `instalar-runner.sh` ahora reconoce los dos nombres.
 
+### D-13 · Primer despliegue automático (criterio de aceptación 4)
+- **Fecha:** 18/11/2026 · **Tipo:** despliegue
+- **Prueba:** push del commit `056b34f` a `main` en `soluciones-lp/eventos`, con cambios en `infra/`, que activa el pipeline "Desplegar todo".
+- **Resultado:** el runner `SERVER-FPL-entradasya` recibió el trabajo a las 20:07:38 UTC y terminó a las 20:08:18 UTC: `Job desplegar completed with result: Succeeded` (40 s). Después, los 7 servicios y Nginx seguían `active`.
+
 ### D-07 · Resultado del ensayo
 - **Fecha:** 17/11/2026
 - 7 servicios + Mailpit como servicios de systemd, con el usuario `entradasya`. Nginx 1.28, PostgreSQL 18.6, Go 1.26.8, Python 3.14.4 y Node 24.21.0.
