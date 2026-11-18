@@ -142,6 +142,19 @@ Ensayo del despliegue en un Ubuntu 26.04.1 LTS dentro de WSL 2, antes de tener e
 - **Riesgo:** con un runner propio (self-hosted) en un repositorio **público**, cualquiera puede abrir un pull request con un pipeline que se ejecutaría en nuestra máquina.
 - **Medida tomada:** el repositorio se pasó a **privado** antes de registrar el runner. Además, el usuario `github-runner` solo puede ejecutar como root `instalar.sh` (`/etc/sudoers.d/entradasya-deploy`).
 
+### D-11 · GitHub Actions no se ejecuta: "Your account's billing is currently locked"
+- **Fecha:** 18/11/2026 · **Tipo:** despliegue
+- **Síntoma:** al subir los pipelines, GitHub muestra *"GitHub Actions workflows can't be executed on this repository. Your account's billing is currently locked"* y la ejecución termina en *Startup failure*.
+- **Causa:** la facturación de la cuenta personal quedó bloqueada, aunque la cuenta es Free y no tiene deudas ni método de pago. Además, intentar agregar una tarjeta de débito boliviana fue rechazado por el banco (pagos internacionales en línea desactivados).
+- **Solución:** crear una **organización gratuita** (`soluciones-lp`), que tiene facturación propia, y transferirle el repositorio: **Settings → Transfer ownership**. Después, `git remote set-url origin https://github.com/soluciones-lp/eventos.git` y volver a registrar el runner con el token del repositorio de la organización.
+- **Para no repetirlo:** no hace falta ninguna tarjeta para usar Actions con un runner propio. No insistir con tarjetas rechazadas: los rechazos repetidos pueden empeorar el bloqueo.
+
+### D-12 · El runner dice "already configured" después de borrar `.runner`
+- **Fecha:** 18/11/2026 · **Tipo:** despliegue
+- **Síntoma:** al registrar el runner en el repositorio nuevo: `Cannot configure the runner because it is already configured`.
+- **Causa:** el runner v2.338 renombra su archivo de registro de `.runner` a `.runner_migrated` (y `.credentials` a `.credentials_migrated`). Solo se había borrado `.runner`.
+- **Solución:** `sudo ./svc.sh uninstall && sudo rm -f .runner* .credentials* .service` en `/opt/actions-runner`. `instalar-runner.sh` ahora reconoce los dos nombres.
+
 ### D-07 · Resultado del ensayo
 - **Fecha:** 17/11/2026
 - 7 servicios + Mailpit como servicios de systemd, con el usuario `entradasya`. Nginx 1.28, PostgreSQL 18.6, Go 1.26.8, Python 3.14.4 y Node 24.21.0.

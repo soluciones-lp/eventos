@@ -48,8 +48,9 @@ ok "dependencias del runner instaladas"
 
 # ---------------------------------------------------------------------------
 paso "3/5 Registrar el runner en $REPO_URL"
-if [[ -f "$RUNNER_DIR/.runner" ]]; then
-  ok "ya estaba registrado (para registrarlo de nuevo: cd $RUNNER_DIR && sudo ./svc.sh uninstall && sudo -u $RUNNER_USER ./config.sh remove)"
+# Las versiones nuevas del runner renombran .runner a .runner_migrated: se revisan los dos.
+if [[ -f "$RUNNER_DIR/.runner" || -f "$RUNNER_DIR/.runner_migrated" ]]; then
+  ok "ya estaba registrado (para registrarlo en otro repositorio: cd $RUNNER_DIR && sudo ./svc.sh uninstall && sudo rm -f .runner* .credentials* .service)"
 else
   read -rsp "    Pega el token de registro y presiona Enter (no se verá): " TOKEN; echo
   [[ -n "$TOKEN" ]] || falla "token vacío"
