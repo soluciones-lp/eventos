@@ -6,3 +6,4 @@
 # Los scripts de Windows, con CRLF.
 *.cmd  text eol=crlf
 *.ps1  text eol=crlf
+Dockerfile text eol=lf

@@ -1,0 +1,159 @@
+# EntradasYa con Docker: 8 servicios, cada uno en SU imagen y en UN contenedor.
+#
+#   docker compose build      → construye las 8 imágenes
+#   docker compose push       → las sube a Docker Hub
+#   docker compose up -d      → levanta todo (en otra máquina basta "pull" + "up")
+#
+# Las imágenes se llaman <DOCKERHUB_USER>/entradasya-<servicio>:<TAG> (ver .env).
+
+x-db-env: &db-env
+  DB_HOST: postgres
+  DB_PORT: "5432"
+
+x-shared: &shared
+  LOG_LEVEL: info
+  JWT_SECRET: ${JWT_SECRET}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+
+services:
+  # ---------- Infraestructura de apoyo (imágenes oficiales, no se suben) ----------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      EVENTS_DB_PASSWORD: ${EVENTS_DB_PASSWORD}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD}
+      TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD}
+      CHECKIN_DB_PASSWORD: ${CHECKIN_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./postgres/02-schemas.sh:/docker-entrypoint-initdb.d/02-schemas.sh:ro
+      - ../../servicios/auth/sql/schema.sql:/schemas/auth.sql:ro
+      - ../../servicios/events/sql/schema.sql:/schemas/events.sql:ro
+      - ../../servicios/orders/sql/schema.sql:/schemas/orders.sql:ro
+      - ../../servicios/payments/sql/schema.sql:/schemas/payments.sql:ro
+      - ../../servicios/tickets/sql/schema.sql:/schemas/tickets.sql:ro
+      - ../../servicios/checkin/sql/schema.sql:/schemas/checkin.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"   # bandeja de correo de prueba: http://localhost:8025
+
+  # ---------- Los 8 servicios de EntradasYa ----------
+  web:
+    image: ${DOCKERHUB_USER}/entradasya-web:${TAG}
+    build: ../../servicios/web
+    ports:
+      - "${WEB_PORT:-80}:80"   # única puerta de entrada (WEB_PORT en .env; 80 si no se define)
+    depends_on: [auth, events, orders, tickets, checkin]
+
+  auth:
+    image: ${DOCKERHUB_USER}/entradasya-auth:${TAG}
+    build: ../../servicios/auth
+    environment:
+      <<: [*db-env, *shared]
+      PORT: "3001"
+      DB_NAME: auth_db
+      DB_USER: auth_user
+      DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      JWT_EXPIRES_IN: 24h
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  events:
+    image: ${DOCKERHUB_USER}/entradasya-events:${TAG}
+    build: ../../servicios/events
+    environment:
+      <<: [*db-env, *shared]
+      PORT: "3002"
+      DB_NAME: events_db
+      DB_USER: events_user
+      DB_PASSWORD: ${EVENTS_DB_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  orders:
+    image: ${DOCKERHUB_USER}/entradasya-orders:${TAG}
+    build: ../../servicios/orders
+    environment:
+      <<: [*db-env, *shared]
+      PORT: "3003"
+      DB_NAME: orders_db
+      DB_USER: orders_user
+      DB_PASSWORD: ${ORDERS_DB_PASSWORD}
+      EVENTS_URL: http://events:3002
+      EVENTS_TIMEOUT_MS: "3000"
+      PAYMENTS_URL: http://payments:3004
+      PAYMENTS_TIMEOUT_MS: "5000"
+      TICKETS_URL: http://tickets:3005
+      TICKETS_TIMEOUT_MS: "10000"
+      NOTIFICATIONS_URL: http://notifications:3006
+      NOTIFICATIONS_TIMEOUT_MS: "3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  payments:
+    image: ${DOCKERHUB_USER}/entradasya-payments:${TAG}
+    build: ../../servicios/payments
+    environment:
+      <<: [*db-env, *shared]
+      PORT: "3004"
+      DB_NAME: payments_db
+      DB_USER: payments_user
+      DB_PASSWORD: ${PAYMENTS_DB_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  tickets:
+    image: ${DOCKERHUB_USER}/entradasya-tickets:${TAG}
+    build: ../../servicios/tickets
+    environment:
+      <<: [*db-env, *shared]
+      PORT: "3005"
+      DB_NAME: tickets_db
+      DB_USER: tickets_user
+      DB_PASSWORD: ${TICKETS_DB_PASSWORD}
+      TICKETS_STORAGE_DIR: /data/tickets
+    volumes:
+      - tickets-pdf:/data/tickets
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  notifications:
+    image: ${DOCKERHUB_USER}/entradasya-notifications:${TAG}
+    build: ../../servicios/notifications
+    environment:
+      LOG_LEVEL: info
+      PORT: "3006"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: "EntradasYa <no-responder@entradasya.local>"
+      WEB_URL: ${WEB_URL}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on: [mailpit]
+
+  checkin:
+    image: ${DOCKERHUB_USER}/entradasya-checkin:${TAG}
+    build: ../../servicios/checkin
+    environment:
+      <<: [*db-env, *shared]
+      PORT: "3007"
+      DB_NAME: checkin_db
+      DB_USER: checkin_user
+      DB_PASSWORD: ${CHECKIN_DB_PASSWORD}
+      TICKETS_URL: http://tickets:3005
+      TICKETS_TIMEOUT_MS: "3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  tickets-pdf:
