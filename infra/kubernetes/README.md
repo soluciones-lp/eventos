@@ -19,9 +19,12 @@ Los 8 servicios, PostgreSQL y Mailpit en un clúster de Kubernetes. Sirve para A
 | [02-mailpit.yaml](02-mailpit.yaml) | Deployment y Service |
 | `03` a `09` | Un Deployment y un Service por servicio. `07-tickets` añade el disco de los PDF |
 | [10-web.yaml](10-web.yaml) | Deployment, configuración de Nginx y Service público |
+| [aws/](aws/README.md) | Crear y borrar el clúster en AWS (EKS) |
 | [preparar.sh](preparar.sh) | Crea contraseñas, acceso a las imágenes y scripts de la base de datos |
 
 ## Desplegar
+
+Para crear el clúster en AWS, empieza por [aws/README.md](aws/README.md).
 
 Necesitas `kubectl` conectado al clúster, un disco por defecto (`kubectl get storageclass` debe mostrar uno marcado `(default)`) y los 8 repositorios clonados en `../repos` ([Paso 3 de infra/docker](../docker/README.md)). Los comandos son para Git Bash o Linux, desde la raíz del proyecto.
 
