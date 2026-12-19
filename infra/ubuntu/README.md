@@ -16,6 +16,14 @@ Todos los servicios corren con el usuario del sistema `entradasya`, no con root.
 
 ## Ejecutarlo
 
+El código de los servicios está en 8 repositorios. Clónalos antes en una carpeta `repos` **junto** a este proyecto. El servidor usa la rama `main` de cada uno:
+
+```bash
+for s in web auth events orders payments tickets notifications checkin; do
+  git clone -b main https://github.com/soluciones-lp/entradasya-$s.git ../repos/entradasya-$s
+done
+```
+
 ```bash
 sudo bash infra/ubuntu/instalar.sh            # desde la raíz del repositorio
 ```
@@ -26,7 +34,9 @@ En WSL, el proyecto de Windows se ve en `/mnt/d/...`:
 sudo bash "/mnt/d/diplomado/MODULO III/proyecto/infra/ubuntu/instalar.sh"
 ```
 
-**Se puede ejecutar todas las veces que haga falta.** La segunda vez copia el código nuevo, recompila y reinicia los servicios. No cambia las contraseñas ni borra datos.
+**Se puede ejecutar todas las veces que haga falta.** La segunda vez copia el código nuevo, recompila y reinicia los servicios. No cambia las contraseñas ni borra datos. Si al final algún servicio no responde, termina con error.
+
+Para actualizar uno solo: `sudo bash infra/ubuntu/instalar.sh --solo auth`. Si los repositorios están en otra carpeta, pasa las dos rutas al final: `instalar.sh [--solo servicio] <proyecto> <repos>`.
 
 Variables opcionales:
 - `PUBLIC_URL=http://<ip-del-servidor>`: la dirección del enlace "Mis entradas" en el correo. Por defecto, `http://localhost`.
@@ -34,25 +44,28 @@ Variables opcionales:
 
 ## Pipeline de despliegue (criterio de aceptación 4)
 
-Cada servicio tiene su pipeline en [`.github/workflows/`](../../.github/workflows/). Cuando llega a `main` un cambio en `servicios/<servicio>/`, GitHub Actions:
+Hay dos tipos de pipeline:
 
-1. Descarga el repositorio en el servidor.
-2. Verifica el código: sintaxis en Node y Python; `gofmt` y `go vet` en Go.
-3. Ejecuta `instalar.sh --solo <servicio>`: copia el código, instala las dependencias, compila, reinicia **solo ese servicio** y comprueba su `/health`. Si el chequeo falla, el pipeline sale en rojo.
+- **En cada repositorio `entradasya-<servicio>`:** cada push a `develop` pasa los scanners, prueba la imagen y la publica firmada. No toca el servidor.
+- **En este repositorio, [`desplegar.yml`](../../.github/workflows/desplegar.yml):** instala en el servidor la rama `main` de los servicios.
 
-| Archivo | Se activa con cambios en | Grupo |
-|---|---|---|
-| `web.yml` | `servicios/web/**` | 1 |
-| `auth.yml` | `servicios/auth/**` | 2 |
-| `events.yml` | `servicios/events/**` | 3 |
-| `orders.yml` | `servicios/orders/**` | 4 |
-| `payments.yml` | `servicios/payments/**` | 5 |
-| `tickets.yml` | `servicios/tickets/**` | 6 |
-| `notifications.yml` | `servicios/notifications/**` | 7 |
-| `checkin.yml` | `servicios/checkin/**` | 8 |
-| `todo.yml` | `infra/**` (Nginx, instalador): instalación completa | Todos |
+Para llevar un cambio al servidor:
 
-Todos se pueden lanzar a mano desde la pestaña **Actions → (pipeline) → Run workflow**.
+1. Fusiona `develop` con `main` en el repositorio del servicio.
+2. Aquí, entra en **Actions → Desplegar → Run workflow** y elige el servicio, o `todo`.
+
+También se ejecuta solo, con `todo`, cuando cambian en `main` el instalador, Nginx o el propio pipeline. El despliegue reinicia solo el servicio elegido y comprueba su `/health`. Si no responde, el pipeline sale en rojo.
+
+### El secreto REPOS_TOKEN
+
+Los repositorios son privados y el pipeline de este no puede leerlos por sí solo. Necesita un token de **solo lectura**, que se crea una vez:
+
+1. En GitHub: **Settings (de tu cuenta) → Developer settings → Fine-grained tokens → Generate new token**.
+2. **Resource owner:** `soluciones-lp`. **Only select repositories:** los 8 `entradasya-<servicio>`.
+3. **Permissions → Repository permissions → Contents:** `Read-only`. Nada más.
+4. Copia el token. En este repositorio: **Settings → Secrets and variables → Actions → New repository secret**, con el nombre `REPOS_TOKEN`.
+
+El token vence en la fecha que elijas. Cuando pase, el despliegue falla al descargar los repositorios: genera otro y actualiza el secreto.
 
 ### El runner
 

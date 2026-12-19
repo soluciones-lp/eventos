@@ -4,11 +4,14 @@
 # sin cambiar contraseñas ni borrar datos.
 #
 # Uso (como root):
-#   sudo bash instalar.sh [carpeta-del-proyecto]                    → instala o actualiza TODO
-#   sudo bash instalar.sh --solo <servicio> [carpeta-del-proyecto]  → actualiza solo ese servicio
+#   sudo bash instalar.sh [proyecto] [repos]                    → instala o actualiza TODO
+#   sudo bash instalar.sh --solo <servicio> [proyecto] [repos]  → actualiza solo ese servicio
 #       <servicio>: auth | events | orders | payments | tickets | notifications | checkin | web
-#       (es lo que usan los pipelines de .github/workflows; requiere una instalación completa previa)
-# Por defecto la carpeta es la del repositorio que contiene este script.
+#       (requiere una instalación completa previa)
+#   [proyecto]  carpeta de este repositorio. Por defecto, la que contiene este script.
+#   [repos]     carpeta con los repositorios entradasya-<servicio>. Por defecto, "repos" junto al proyecto.
+#
+# Termina con error (código 1) si al final algún servicio no responde.
 #
 # Variables opcionales:
 #   PUBLIC_URL   dirección con la que se abre la web (para el enlace del correo). Por defecto http://localhost
@@ -26,6 +29,7 @@ if [[ "${1:-}" == "--solo" ]]; then
 fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${1:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
+REPOS="${2:-$SRC/../repos}"      # el código de cada servicio está en $REPOS/entradasya-<servicio>
 PUBLIC_URL="${PUBLIC_URL:-http://localhost}"
 NODE_VERSION="${NODE_VERSION:-24.21.0}"
 MAILPIT_VERSION="v1.34.0"
@@ -45,7 +49,7 @@ aviso(){ printf '    \033[33m!\033[0m %s\n' "$*"; }
 falla(){ printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || falla "ejecuta este script como root: sudo bash $0"
-[[ -d "$SRC/servicios" ]] || falla "no encuentro $SRC/servicios. Pasa la carpeta del proyecto como primer argumento."
+[[ -d "$SRC/infra/nginx" ]] || falla "no encuentro $SRC/infra/nginx. Pasa la carpeta del proyecto como primer argumento."
 if [[ -n "$SOLO" ]]; then
   [[ " ${ALL_SERVICES[*]} web " == *" $SOLO "* ]] || falla "servicio desconocido: '$SOLO'. Usa: ${ALL_SERVICES[*]} web"
   for b in psql nginx go /usr/local/bin/node /usr/local/bin/mailpit; do
@@ -54,9 +58,14 @@ if [[ -n "$SOLO" ]]; then
 fi
 # toca <servicio>: ¿este paso aplica? Siempre en la instalación completa; con --solo, solo para ese servicio.
 toca() { [[ -z "$SOLO" || "$SOLO" == "$1" ]]; }
+# Antes de cambiar nada, se comprueba que esté el código de todo lo que se va a instalar.
+for s in "${ALL_SERVICES[@]}" web; do
+  toca "$s" || continue
+  [[ -f "$REPOS/entradasya-$s/Dockerfile" ]] || falla "falta el repositorio entradasya-$s en $REPOS. Clónalo ahí o pasa la carpeta como segundo argumento."
+done
 
 if [[ -n "$SOLO" ]]; then
-  printf '\033[1mActualizando solo: %s\033[0m (desde %s)\n' "$SOLO" "$SRC"
+  printf '\033[1mActualizando solo: %s\033[0m (desde %s)\n' "$SOLO" "$REPOS"
 else
 
 # ---------------------------------------------------------------------------
@@ -100,22 +109,18 @@ install -d -m 755 "$WWW"
 ok "usuario $SVC_USER · código en $APP · configuración en $ETC · PDF en $DATA/tickets"
 
 # ---------------------------------------------------------------------------
-paso "5/9 Copiar el código desde $SRC"
+paso "5/9 Copiar el código desde $REPOS"
 # Lo que se genera en cada máquina (node_modules, .venv, binarios, .env de Windows) NO se copia.
-EXCLUIR=(--exclude node_modules --exclude .venv --exclude __pycache__ --exclude dist --exclude storage
-         --exclude .env --exclude '*.exe' --exclude '/payments/payments' --exclude '/checkin/checkin' --exclude bin)
-if [[ -z "$SOLO" ]]; then
-  rsync -a --delete "${EXCLUIR[@]}" --exclude /web "$SRC/servicios/" "$APP/servicios/"
-  chown -R "$SVC_USER:$SVC_USER" "$APP"
-  ok "servicios copiados"
-elif [[ "$SOLO" != web ]]; then
-  mkdir -p "$APP/servicios/$SOLO"
-  rsync -a --delete "${EXCLUIR[@]}" "$SRC/servicios/$SOLO/" "$APP/servicios/$SOLO/"
-  chown -R "$SVC_USER:$SVC_USER" "$APP/servicios/$SOLO"
-  ok "$SOLO copiado"
-else
-  ok "la web se copia en el paso 8"
-fi
+EXCLUIR=(--exclude .git --exclude .github --exclude node_modules --exclude .venv --exclude __pycache__
+         --exclude dist --exclude storage --exclude .env --exclude '*.exe' --exclude bin)
+for s in "${ALL_SERVICES[@]}"; do
+  toca "$s" || continue
+  mkdir -p "$APP/servicios/$s"
+  rsync -a --delete "${EXCLUIR[@]}" --exclude "/$s" "$REPOS/entradasya-$s/" "$APP/servicios/$s/"   # "/$s": binario de "go build"
+  chown -R "$SVC_USER:$SVC_USER" "$APP/servicios/$s"
+  ok "$s copiado"
+done
+if toca web; then ok "la web se copia en el paso 8"; fi
 
 # ---------------------------------------------------------------------------
 paso "6/9 Secretos y variables de entorno"
@@ -194,7 +199,8 @@ for s in payments checkin; do
 done
 # La web: VITE_USE_MOCKS=false se fija al compilar (las variables VITE_* quedan dentro del build).
 if toca web; then
-  rsync -a --delete --exclude node_modules --exclude dist --exclude .env "$SRC/servicios/web/" "$APP/web/"
+  mkdir -p "$APP/web"
+  rsync -a --delete "${EXCLUIR[@]}" "$REPOS/entradasya-web/" "$APP/web/"
   chown -R "$SVC_USER:$SVC_USER" "$APP/web"
   como "cd '$APP/web' && npm ci --no-audit --no-fund --loglevel=error && VITE_USE_MOCKS=false VITE_REAL_SERVICES= npm run build --silent" >/dev/null
   rsync -a --delete "$APP/web/dist/" "$WWW/"
@@ -286,4 +292,5 @@ if [[ $todo_ok == 1 ]]; then
   printf '\033[1;32mEntradasYa instalado.\033[0m  Web: %s   Correos: http://localhost:8025\n' "$PUBLIC_URL"
 else
   printf '\033[1;33mInstalado con avisos: revisa los servicios marcados arriba.\033[0m\n'
+  exit 1   # para que el pipeline salga en rojo
 fi

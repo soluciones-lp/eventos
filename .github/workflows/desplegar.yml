@@ -1,0 +1,60 @@
+# Despliega EntradasYa en el servidor, con el código de la rama main de los 8 repositorios.
+#   - A mano: Actions → Desplegar → Run workflow, y se elige un servicio o "todo".
+#   - Solo: cuando cambia la infraestructura (Nginx, el instalador), instala todo.
+# Corre en el runner propio instalado con infra/ubuntu/instalar-runner.sh (etiqueta "entradasya").
+# Necesita el secreto REPOS_TOKEN para leer los repositorios privados (ver infra/ubuntu/README.md).
+name: Desplegar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/nginx/**"
+      - "infra/ubuntu/**"
+      - ".github/workflows/desplegar.yml"
+  workflow_dispatch:
+    inputs:
+      servicio:
+        description: Qué desplegar
+        type: choice
+        default: todo
+        options: [todo, web, auth, events, orders, payments, tickets, notifications, checkin]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desplegar   # un despliegue a la vez
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    runs-on: [self-hosted, linux, entradasya]
+    timeout-minutes: 30
+    env:
+      SERVICIO: ${{ inputs.servicio || 'todo' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+
+      - name: Descargar los repositorios de los servicios
+        env:
+          REPOS_TOKEN: ${{ secrets.REPOS_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          [ -n "$REPOS_TOKEN" ] || { echo "::error::Falta el secreto REPOS_TOKEN (ver infra/ubuntu/README.md)"; exit 1; }
+          servicios="$SERVICIO"
+          if [ "$SERVICIO" = todo ]; then servicios="web auth events orders payments tickets notifications checkin"; fi
+          rm -rf repos
+          for s in $servicios; do
+            # El token se entrega por el entorno: no queda en la URL, en .git/config ni en la lista de procesos
+            # shellcheck disable=SC2016
+            git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$REPOS_TOKEN"; }; f' \
+              clone -q --depth 1 -b main "https://github.com/$GITHUB_REPOSITORY_OWNER/entradasya-$s.git" "repos/entradasya-$s"
+            echo "entradasya-$s: $(git -C "repos/entradasya-$s" log -1 --format='%h %s')"
+          done
+
+      - name: Desplegar en el servidor
+        run: |
+          solo=()
+          if [ "$SERVICIO" != todo ]; then solo=(--solo "$SERVICIO"); fi
+          sudo -n /usr/bin/bash "$GITHUB_WORKSPACE/infra/ubuntu/instalar.sh" "${solo[@]}" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/repos"
