@@ -2,6 +2,8 @@
 
 Crea un clúster pequeño para la demostración. **Cuesta unos 0,23 USD por hora mientras exista**, aunque nadie lo use (estimación: administración del clúster, una máquina, balanceador y discos). Bórralo al terminar.
 
+Para encenderlo y apagarlo paso a paso, sigue [encender-y-apagar.md](encender-y-apagar.md).
+
 | Archivo | Qué es |
 |---|---|
 | [cluster.yaml](cluster.yaml) | El clúster: una máquina `m7i-flex.large` (2 CPU, 8 GB) en `us-east-1` |
@@ -33,6 +35,7 @@ En este orden. Si se borra primero el clúster, el balanceador y los discos pued
 ```bash
 kubectl config current-context      # comprueba que es el de AWS
 kubectl delete namespace entradasya
+kubectl get pv                      # sigue cuando responda "No resources found"
 eksctl delete cluster -f infra/kubernetes/aws/cluster.yaml --disable-nodegroup-eviction --wait
 aws iam delete-user-policy --user-name TU_USUARIO --policy-name EntradasYaEKS
 ```
