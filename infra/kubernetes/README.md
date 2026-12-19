@@ -91,7 +91,7 @@ kubectl port-forward -n entradasya service/mailpit 8026:8025
 ## Limitaciones
 
 - **La cámara del check-in no funcionará con la dirección pública.** Los navegadores solo la permiten con HTTPS o en `localhost`. El portero puede escribir el código. Para mostrar la cámara, abre http://localhost:8090 después de `kubectl port-forward -n entradasya service/web 8090:80`.
-- **La web pública va por HTTP, sin cifrar.** Usa solo cuentas y datos de prueba.
+- **La web pública va por HTTP, sin cifrar.** Usa solo cuentas y datos de prueba. Chrome puede avisar de que el sitio no es seguro: escribe la dirección con `http://` y elige continuar.
 
 ## Quitar todo
 
