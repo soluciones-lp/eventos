@@ -9,6 +9,32 @@
 
 ------------------------------------------------------------------------
 
+## Dónde está cada cosa
+
+El código de cada servicio está en su propio repositorio:
+[web](https://github.com/soluciones-lp/entradasya-web),
+[auth](https://github.com/soluciones-lp/entradasya-auth),
+[events](https://github.com/soluciones-lp/entradasya-events),
+[orders](https://github.com/soluciones-lp/entradasya-orders),
+[payments](https://github.com/soluciones-lp/entradasya-payments),
+[tickets](https://github.com/soluciones-lp/entradasya-tickets),
+[notifications](https://github.com/soluciones-lp/entradasya-notifications) y
+[checkin](https://github.com/soluciones-lp/entradasya-checkin).
+
+En este repositorio está lo que comparten:
+
+| Carpeta | Qué contiene |
+|---|---|
+| [contratos/](contratos/README.md) | Cómo se comunican los servicios |
+| [infra/docker/](infra/docker/README.md) | Levantar todo con Docker Compose |
+| [infra/ubuntu/](infra/ubuntu/README.md) | Instalar y desplegar en el servidor |
+| [infra/falco/](infra/falco/README.md) | Vigilancia de los contenedores |
+| [dev/](dev/README.md) | Levantar todo en Windows para programar |
+| [practicas/](practicas/servidor-web-docker.md) | Servidor web solo con comandos de Docker |
+| [bitacora/](bitacora/README.md) | Problemas encontrados y sus soluciones |
+
+------------------------------------------------------------------------
+
 ## 1. Descripción general
 
 EntradasYa es una plataforma para vender entradas de eventos como
