@@ -5,6 +5,7 @@ Los scanners del pipeline (Trivy, Semgrep, Hadolint y Gitleaks) revisan la image
 | Archivo | Qué es |
 |---|---|
 | [docker-compose.yml](docker-compose.yml) | El contenedor de Falco. Va aparte de los servicios y vigila todos los contenedores de la máquina |
+| [docker-compose.ui.yml](docker-compose.ui.yml) | Opcional: un panel web para ver las alertas |
 | [reglas-entradasya.yaml](reglas-entradasya.yaml) | Nuestra regla: ninguna shell dentro de los 8 servicios. Se suma a las reglas que trae Falco |
 
 ## Demostración
@@ -58,6 +59,20 @@ docker compose exec payments sh
 Falla con `"sh": executable file not found`: la imagen es distroless y no tiene shell. No hay alerta porque no llegó a ejecutarse nada.
 
 **Para terminar**, desde `infra/falco`: `docker compose down`.
+
+## Panel web (opcional)
+
+[Falcosidekick UI](https://github.com/falcosecurity/falcosidekick-ui) muestra las mismas alertas en el navegador, con gráficos y filtros. Desde `infra/falco`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.ui.yml up -d
+```
+
+Abre <http://localhost:2802> y repite los pasos 3 a 5. El panel se actualiza cada 10 segundos. En **Events** está el detalle de cada alerta.
+
+- Con el panel encendido, `docker compose logs -f falco` muestra las alertas en JSON. Para volver al texto normal, apaga el panel y enciende solo Falco (paso 1).
+- No pide contraseña, así que solo se puede abrir desde la misma PC.
+- Para apagarlo: `docker compose -f docker-compose.yml -f docker-compose.ui.yml down`. Las alertas quedan guardadas; para borrarlas, añade `-v`.
 
 ## Permisos
 

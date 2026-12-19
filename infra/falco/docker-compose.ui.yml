@@ -1,0 +1,53 @@
+# Panel web para las alertas de Falco. Se suma al Compose base:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ui.yml up -d    → http://localhost:2802
+#
+#   falco ──► falcosidekick (reparte las alertas) ──► falcosidekick-ui (el panel) ──► redis (las guarda)
+#
+# Con el panel, los logs de Falco pasan a formato JSON, que es lo que entiende falcosidekick.
+
+services:
+  falco:
+    command:
+      - /usr/bin/falco
+      - -o
+      - rule_matching=all
+      - -o
+      - log_syslog=false
+      - -o
+      - syslog_output.enabled=false
+      - -o
+      - json_output=true
+      - -o
+      - http_output.enabled=true
+      - -o
+      - http_output.url=http://falcosidekick:2801/
+    depends_on: [falcosidekick]
+
+  falcosidekick:
+    image: falcosecurity/falcosidekick:2.35.1@sha256:a9bb60d2c7742febd912315ca1155839abc0199bf322c58d3adbb8b0849fadb9
+    environment:
+      WEBUI_URL: http://falcosidekick-ui:2802
+    depends_on: [falcosidekick-ui]
+
+  falcosidekick-ui:
+    image: falcosecurity/falcosidekick-ui:2.3.1@sha256:cb1cbe7a7240647e9c4804138ea88431d90ccb85354d0e56fa8285711c86e4e8
+    environment:
+      FALCOSIDEKICK_UI_REDIS_URL: redis:6379
+      FALCOSIDEKICK_UI_DISABLEAUTH: "true"   # sin contraseña: solo se puede abrir desde esta PC (ver ports)
+    ports:
+      - "127.0.0.1:2802:2802"
+    depends_on:
+      redis: { condition: service_healthy }
+
+  redis:
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2   # la versión 8 incluye el buscador que necesita el panel
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 15
+    volumes:
+      - alertas:/data
+
+volumes:
+  alertas:
