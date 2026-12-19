@@ -1,16 +1,18 @@
 # Imagen del servicio checkin (Go). Dos etapas: compilar y luego copiar solo el binario.
-FROM golang:1.22-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+# Módulos y caché de compilación fuera de la imagen: rebuilds sin volver a descargar
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY *.go ./
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/checkin .
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/checkin .
 
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates tzdata && adduser -D appuser
+# distroless/static: sin shell ni gestor de paquetes; ya trae certificados, zonas horarias
+# y el usuario "nonroot". Pesa ~2 MB (alpine + apk add pesaba ~10 MB).
+FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=build /out/checkin /app/checkin
 COPY sql ./sql
-USER appuser
 EXPOSE 3007
-CMD ["/app/checkin"]
+ENTRYPOINT ["/app/checkin"]

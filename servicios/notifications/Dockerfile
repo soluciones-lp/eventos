@@ -1,14 +1,24 @@
-# Imagen del servicio notifications (Node.js + Express)
-FROM node:20-alpine
+# Imagen del servicio notifications (Node.js + Express). Dos etapas:
+#   1) node:24-alpine trae npm: solo se usa para instalar dependencias.
+#   2) alpine + nodejs: en ejecución no hacen falta npm, yarn ni corepack.
+
+# ---- Etapa 1: dependencias ----
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package*.json ./
+# La caché de npm vive fuera de la imagen (cache mount): no se vuelve a descargar ni ocupa espacio
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+# ---- Etapa 2: ejecución ----
+FROM alpine:3.24
+RUN apk add --no-cache nodejs && adduser -D -H appuser
 WORKDIR /app
 ENV NODE_ENV=production
-
-# Primero solo las dependencias: Docker reutiliza esta capa si package*.json no cambia
-COPY package*.json ./
-RUN npm ci --omit=dev
-
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
 COPY src ./src
 
-USER node
+USER appuser
 EXPOSE 3006
 CMD ["node", "src/index.js"]

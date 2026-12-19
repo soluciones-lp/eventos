@@ -162,11 +162,12 @@ curl -X POST http://localhost/api/auth/register -H "Content-Type: application/js
      -d '{"name":"Ana","email":"ana@test.com","password":"secreto123"}'
 ```
 
-Revisar el `/health` de un servicio interno (no tiene puerto publicado):
+Revisar el `/health` de los 7 servicios internos (no tienen puerto publicado). Se consultan todos desde el contenedor de `orders`, porque las imágenes de `payments` y `checkin` son distroless y no traen `wget` ni shell. En PowerShell, ejecuta solo la línea de `docker compose exec` cambiando `$s` por el servicio, por ejemplo `payments:3004`:
 
 ```bash
-docker compose exec orders wget -qO- http://localhost:3003/health      # Node y Go
-docker compose exec events python -c "import urllib.request as u; print(u.urlopen('http://localhost:3002/health').read().decode())"   # Python (no trae wget)
+for s in auth:3001 events:3002 orders:3003 payments:3004 tickets:3005 notifications:3006 checkin:3007; do
+  docker compose exec orders wget -qO- http://$s/health; echo "  <- $s"
+done
 ```
 
 ---

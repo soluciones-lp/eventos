@@ -1,7 +1,10 @@
 payments
 payments.exe
 .env
-.env.local
+.env.*
+.git
+.vscode
+.idea
+*.md
 Dockerfile
 .dockerignore
-README.md
