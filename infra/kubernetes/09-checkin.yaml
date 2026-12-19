@@ -1,0 +1,70 @@
+# checkin: ingresos al evento; pregunta a tickets si el código es válido.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkin
+  template:
+    metadata:
+      labels:
+        app: checkin
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: checkin
+          image: ghcr.io/soluciones-lp/entradasya-checkin:d5c937f7d5cdd0b378103f6be4f8b5fbe8a20601
+          ports:
+            - containerPort: 3007
+          env:
+            - { name: PORT, value: "3007" }
+            - { name: LOG_LEVEL, value: "info" }
+            - { name: DB_HOST, value: "postgres" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_NAME, value: "checkin_db" }
+            - { name: DB_USER, value: "checkin_user" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: CHECKIN_DB_PASSWORD }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: JWT_SECRET }
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: INTERNAL_API_KEY }
+            - { name: TICKETS_URL, value: "http://tickets:3005" }
+            - { name: TICKETS_TIMEOUT_MS, value: "3000" }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 250m, memory: 64Mi }
+          startupProbe:          # espera a que el programa arranque
+            tcpSocket: { port: 3007 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:        # solo recibe peticiones si /health responde bien
+            httpGet: { path: /health, port: 3007 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:         # si deja de aceptar conexiones, se reinicia
+            tcpSocket: { port: 3007 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkin
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: checkin
+  ports:
+    - port: 3007
+      targetPort: 3007

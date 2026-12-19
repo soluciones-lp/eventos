@@ -1,0 +1,77 @@
+# orders: compras; llama a events, payments, tickets y notifications.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: orders
+          image: ghcr.io/soluciones-lp/entradasya-orders:16dafdddf096b6b1f0b9e096d3427ee35413a1ee
+          ports:
+            - containerPort: 3003
+          env:
+            - { name: PORT, value: "3003" }
+            - { name: LOG_LEVEL, value: "info" }
+            - { name: DB_HOST, value: "postgres" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_NAME, value: "orders_db" }
+            - { name: DB_USER, value: "orders_user" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: ORDERS_DB_PASSWORD }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: JWT_SECRET }
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: INTERNAL_API_KEY }
+            # El nombre de cada Service funciona como dirección dentro del clúster
+            - { name: EVENTS_URL, value: "http://events:3002" }
+            - { name: EVENTS_TIMEOUT_MS, value: "3000" }
+            - { name: PAYMENTS_URL, value: "http://payments:3004" }
+            - { name: PAYMENTS_TIMEOUT_MS, value: "5000" }
+            - { name: TICKETS_URL, value: "http://tickets:3005" }
+            - { name: TICKETS_TIMEOUT_MS, value: "10000" }
+            - { name: NOTIFICATIONS_URL, value: "http://notifications:3006" }
+            - { name: NOTIFICATIONS_TIMEOUT_MS, value: "3000" }
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 192Mi }
+          startupProbe:          # espera a que el programa arranque
+            tcpSocket: { port: 3003 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:        # solo recibe peticiones si /health responde bien
+            httpGet: { path: /health, port: 3003 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:         # si deja de aceptar conexiones, se reinicia
+            tcpSocket: { port: 3003 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: orders
+  ports:
+    - port: 3003
+      targetPort: 3003

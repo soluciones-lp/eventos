@@ -1,0 +1,63 @@
+# notifications: correos. Interno: solo lo llama orders.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifications
+  template:
+    metadata:
+      labels:
+        app: notifications
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: notifications
+          image: ghcr.io/soluciones-lp/entradasya-notifications:216c4302fb029d0f893d63948e527c992d66d1ec
+          ports:
+            - containerPort: 3006
+          env:
+            - { name: PORT, value: "3006" }
+            - { name: LOG_LEVEL, value: "info" }
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: INTERNAL_API_KEY }
+            - { name: SMTP_HOST, value: "mailpit" }
+            - { name: SMTP_PORT, value: "1025" }
+            - { name: MAIL_FROM, value: "EntradasYa <no-responder@entradasya.local>" }
+            # Enlace del correo. Se cambia por la dirección pública después de desplegar (ver README)
+            - { name: WEB_URL, value: "http://localhost" }
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 192Mi }
+          startupProbe:          # espera a que el programa arranque
+            tcpSocket: { port: 3006 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:        # solo recibe peticiones si /health responde bien
+            httpGet: { path: /health, port: 3006 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:         # si deja de aceptar conexiones, se reinicia
+            tcpSocket: { port: 3006 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifications
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: notifications
+  ports:
+    - port: 3006
+      targetPort: 3006

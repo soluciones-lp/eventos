@@ -1,0 +1,90 @@
+# tickets: entradas, PDF y código QR.
+# Los PDF de las entradas. Se conservan aunque el Pod se borre.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tickets-pdf
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # el volumen solo se monta en un nodo: primero se detiene el Pod viejo
+  selector:
+    matchLabels:
+      app: tickets
+  template:
+    metadata:
+      labels:
+        app: tickets
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      securityContext:
+        fsGroup: 999   # el usuario de la imagen puede escribir en el volumen
+      containers:
+        - name: tickets
+          image: ghcr.io/soluciones-lp/entradasya-tickets:b21e9d00ea19a16749f899e3944ae582eeea52e9
+          ports:
+            - containerPort: 3005
+          env:
+            - { name: PORT, value: "3005" }
+            - { name: LOG_LEVEL, value: "info" }
+            - { name: DB_HOST, value: "postgres" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_NAME, value: "tickets_db" }
+            - { name: DB_USER, value: "tickets_user" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: TICKETS_DB_PASSWORD }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: JWT_SECRET }
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: INTERNAL_API_KEY }
+            - { name: TICKETS_STORAGE_DIR, value: "/data/tickets" }
+          volumeMounts:
+            - { name: pdf, mountPath: /data/tickets }
+          resources:
+            requests: { cpu: 25m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          startupProbe:          # espera a que el programa arranque
+            tcpSocket: { port: 3005 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:        # solo recibe peticiones si /health responde bien
+            httpGet: { path: /health, port: 3005 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:         # si deja de aceptar conexiones, se reinicia
+            tcpSocket: { port: 3005 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: pdf
+          persistentVolumeClaim:
+            claimName: tickets-pdf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tickets
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: tickets
+  ports:
+    - port: 3005
+      targetPort: 3005
