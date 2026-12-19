@@ -25,6 +25,7 @@ En este repositorio está lo que comparten:
 
 | Carpeta | Qué contiene |
 |---|---|
+| [docs/](docs/README.md) | Un documento explicativo por cada punto de la lista de tareas |
 | [contratos/](contratos/README.md) | Cómo se comunican los servicios |
 | [infra/docker/](infra/docker/README.md) | Levantar todo con Docker Compose |
 | [infra/ubuntu/](infra/ubuntu/README.md) | Instalar y desplegar en el servidor |
