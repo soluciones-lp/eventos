@@ -4,14 +4,14 @@ Cada uno de los **8 servicios** tiene su propio `Dockerfile` y se publica como *
 
 | Servicio | Tecnología | Dockerfile | Imagen en Docker Hub | Puerto |
 |---|---|---|---|---|
-| web | React + Nginx | [servicios/web/Dockerfile](../../servicios/web/Dockerfile) | `<usuario>/entradasya-web` | 80 |
-| auth | Node.js | [servicios/auth/Dockerfile](../../servicios/auth/Dockerfile) | `<usuario>/entradasya-auth` | 3001 |
-| events | Python | [servicios/events/Dockerfile](../../servicios/events/Dockerfile) | `<usuario>/entradasya-events` | 3002 |
-| orders | Node.js | [servicios/orders/Dockerfile](../../servicios/orders/Dockerfile) | `<usuario>/entradasya-orders` | 3003 |
-| payments | Go | [servicios/payments/Dockerfile](../../servicios/payments/Dockerfile) | `<usuario>/entradasya-payments` | 3004 |
-| tickets | Python | [servicios/tickets/Dockerfile](../../servicios/tickets/Dockerfile) | `<usuario>/entradasya-tickets` | 3005 |
-| notifications | Node.js | [servicios/notifications/Dockerfile](../../servicios/notifications/Dockerfile) | `<usuario>/entradasya-notifications` | 3006 |
-| checkin | Go | [servicios/checkin/Dockerfile](../../servicios/checkin/Dockerfile) | `<usuario>/entradasya-checkin` | 3007 |
+| web | React + Nginx | [entradasya-web](https://github.com/soluciones-lp/entradasya-web/blob/develop/Dockerfile) | `<usuario>/entradasya-web` | 80 |
+| auth | Node.js | [entradasya-auth](https://github.com/soluciones-lp/entradasya-auth/blob/develop/Dockerfile) | `<usuario>/entradasya-auth` | 3001 |
+| events | Python | [entradasya-events](https://github.com/soluciones-lp/entradasya-events/blob/develop/Dockerfile) | `<usuario>/entradasya-events` | 3002 |
+| orders | Node.js | [entradasya-orders](https://github.com/soluciones-lp/entradasya-orders/blob/develop/Dockerfile) | `<usuario>/entradasya-orders` | 3003 |
+| payments | Go | [entradasya-payments](https://github.com/soluciones-lp/entradasya-payments/blob/develop/Dockerfile) | `<usuario>/entradasya-payments` | 3004 |
+| tickets | Python | [entradasya-tickets](https://github.com/soluciones-lp/entradasya-tickets/blob/develop/Dockerfile) | `<usuario>/entradasya-tickets` | 3005 |
+| notifications | Node.js | [entradasya-notifications](https://github.com/soluciones-lp/entradasya-notifications/blob/develop/Dockerfile) | `<usuario>/entradasya-notifications` | 3006 |
+| checkin | Go | [entradasya-checkin](https://github.com/soluciones-lp/entradasya-checkin/blob/develop/Dockerfile) | `<usuario>/entradasya-checkin` | 3007 |
 
 PostgreSQL y Mailpit usan sus imágenes oficiales (`postgres:16-alpine`, `axllent/mailpit`). No se suben a Docker Hub.
 
@@ -84,7 +84,34 @@ No hace falta crear los repositorios a mano: Docker Hub los crea en el primer `p
 
 ---
 
-## Paso 3. Configurar las variables
+## Paso 3. Clonar los 8 repositorios y configurar las variables
+
+El código de cada servicio está en su propio repositorio. Compose los busca en una carpeta `repos` **junto** a este proyecto:
+
+```
+mi-carpeta/
+├── eventos/              ← este proyecto (Compose está en infra/docker)
+└── repos/
+    ├── entradasya-web/
+    ├── entradasya-auth/
+    └── ... (los 8)
+```
+
+Desde la raíz de este proyecto, clona la rama `develop` de los 8. Son privados: necesitas ser miembro de `soluciones-lp`.
+
+```powershell
+# PowerShell
+foreach ($s in 'web','auth','events','orders','payments','tickets','notifications','checkin') { git clone -b develop "https://github.com/soluciones-lp/entradasya-$s.git" "../repos/entradasya-$s" }
+```
+
+```bash
+# Linux o Git Bash
+for s in web auth events orders payments tickets notifications checkin; do
+  git clone -b develop https://github.com/soluciones-lp/entradasya-$s.git ../repos/entradasya-$s
+done
+```
+
+Si los tienes en otra carpeta, indícala en `REPOS_DIR` dentro de `.env`.
 
 En la carpeta `infra/docker`:
 
@@ -105,7 +132,7 @@ docker compose build
 docker images | grep entradasya     # en PowerShell: docker images | findstr entradasya
 ```
 
-Deben aparecer las 8 imágenes `TU_USUARIO/entradasya-<servicio>` con la etiqueta `v1`.
+Deben aparecer las 8 imágenes `TU_USUARIO/entradasya-<servicio>` con la etiqueta `v4`.
 
 <details>
 <summary>Lo mismo, una imagen a la vez (sin Compose)</summary>
@@ -113,14 +140,14 @@ Deben aparecer las 8 imágenes `TU_USUARIO/entradasya-<servicio>` con la etiquet
 Desde la raíz del proyecto, cambiando `TU_USUARIO`:
 
 ```bash
-docker build -t TU_USUARIO/entradasya-web:v1           servicios/web
-docker build -t TU_USUARIO/entradasya-auth:v1          servicios/auth
-docker build -t TU_USUARIO/entradasya-events:v1        servicios/events
-docker build -t TU_USUARIO/entradasya-orders:v1        servicios/orders
-docker build -t TU_USUARIO/entradasya-payments:v1      servicios/payments
-docker build -t TU_USUARIO/entradasya-tickets:v1       servicios/tickets
-docker build -t TU_USUARIO/entradasya-notifications:v1 servicios/notifications
-docker build -t TU_USUARIO/entradasya-checkin:v1       servicios/checkin
+docker build -t TU_USUARIO/entradasya-web:v4           ../repos/entradasya-web
+docker build -t TU_USUARIO/entradasya-auth:v4          ../repos/entradasya-auth
+docker build -t TU_USUARIO/entradasya-events:v4        ../repos/entradasya-events
+docker build -t TU_USUARIO/entradasya-orders:v4        ../repos/entradasya-orders
+docker build -t TU_USUARIO/entradasya-payments:v4      ../repos/entradasya-payments
+docker build -t TU_USUARIO/entradasya-tickets:v4       ../repos/entradasya-tickets
+docker build -t TU_USUARIO/entradasya-notifications:v4 ../repos/entradasya-notifications
+docker build -t TU_USUARIO/entradasya-checkin:v4       ../repos/entradasya-checkin
 ```
 </details>
 
@@ -132,7 +159,7 @@ docker build -t TU_USUARIO/entradasya-checkin:v1       servicios/checkin
 docker compose push
 ```
 
-O una por una: `docker push TU_USUARIO/entradasya-auth:v1` (y así con las demás).
+O una por una: `docker push TU_USUARIO/entradasya-auth:v4` (y así con las demás).
 
 Revisa en https://hub.docker.com/repositories que están los 8 repositorios.
 
@@ -178,6 +205,7 @@ Este es el objetivo de Docker Hub: en el servidor **no se compila nada**, solo s
 
 ```bash
 git clone https://github.com/soluciones-lp/eventos.git
+# clona también los 8 repositorios (Paso 3): PostgreSQL toma de ahí las tablas de cada servicio
 cd eventos/infra/docker
 cp .env.example .env && nano .env      # los mismos valores que usaste al construir
 docker compose pull                    # descarga las 8 imágenes desde Docker Hub
@@ -194,15 +222,16 @@ docker compose up -d --no-build
 | Reiniciar un servicio | `docker compose restart tickets` |
 | Detener todo | `docker compose down` |
 | Detener todo **y borrar las bases** | `docker compose down -v` |
-| Publicar una versión nueva | cambia `TAG=v2` en `.env`, luego `docker compose build` y `docker compose push` |
+| Publicar una versión nueva | actualiza los repositorios con `git pull`, cambia `TAG=v5` en `.env`, luego `docker compose build` y `docker compose push` |
 
 ## Problemas frecuentes
 
 - **`port is already allocated` en el 80 o el 8025**: otro programa usa el puerto (XAMPP, IIS o el Nginx del servidor). Apágalo (en XAMPP: botón **Stop** de Apache) o pon `WEB_PORT=8088` en `.env` y abre http://localhost:8088 (el 8080 lo usa el Tomcat de XAMPP).
 - **`blob upload unknown to registry` al hacer `docker compose push`**: Compose sube las 8 imágenes a la vez y, como comparten capas base, Docker Hub pierde alguna subida. Súbelas de a una:
   ```powershell
-  foreach ($s in 'web','auth','events','orders','payments','tickets','notifications','checkin') { docker push "TU_USUARIO/entradasya-${s}:v1" }
+  foreach ($s in 'web','auth','events','orders','payments','tickets','notifications','checkin') { docker push "TU_USUARIO/entradasya-${s}:v4" }
   ```
 - **`denied: requested access to the resource is denied` al hacer push**: no hiciste `docker login`, o `DOCKERHUB_USER` no coincide con tu usuario.
+- **`falta el repositorio entradasya-...` en los logs de `postgres`, o `docker compose build` dice que no encuentra una ruta o pide permisos (`--allow=fs.read`)**: falta clonar algún repositorio en `../repos` (Paso 3), o `REPOS_DIR` apunta a otra carpeta. Si Docker creó carpetas vacías `entradasya-...`, bórralas antes de clonar.
 - **Las tablas no se crearon**: los scripts de PostgreSQL solo corren con el volumen vacío. Ejecuta `docker compose down -v` y luego `docker compose up -d`.
 - **`exec ... no such file or directory` o `$'\r'` en los `.sh`**: el archivo tiene saltos de línea de Windows. El `.gitattributes` del proyecto lo evita; si pasa, vuelve a clonar el repositorio.
