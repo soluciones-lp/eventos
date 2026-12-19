@@ -1,0 +1,68 @@
+# events: eventos, sectores y cupos.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: events
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: events
+  template:
+    metadata:
+      labels:
+        app: events
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: events
+          image: ghcr.io/soluciones-lp/entradasya-events:ff8b2b346e04c91d6cacc2b5b0b0d90f45421da5
+          ports:
+            - containerPort: 3002
+          env:
+            - { name: PORT, value: "3002" }
+            - { name: LOG_LEVEL, value: "info" }
+            - { name: DB_HOST, value: "postgres" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_NAME, value: "events_db" }
+            - { name: DB_USER, value: "events_user" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: EVENTS_DB_PASSWORD }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: JWT_SECRET }
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: INTERNAL_API_KEY }
+          resources:
+            requests: { cpu: 25m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          startupProbe:          # espera a que el programa arranque
+            tcpSocket: { port: 3002 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:        # solo recibe peticiones si /health responde bien
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:         # si deja de aceptar conexiones, se reinicia
+            tcpSocket: { port: 3002 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: events
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: events
+  ports:
+    - port: 3002
+      targetPort: 3002

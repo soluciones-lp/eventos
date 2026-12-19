@@ -1,0 +1,65 @@
+# payments: pago simulado. Interno: solo lo llama orders.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: payments
+          image: ghcr.io/soluciones-lp/entradasya-payments:73ab56747985a7a06a3d893f45d54af0b692185d
+          ports:
+            - containerPort: 3004
+          env:
+            - { name: PORT, value: "3004" }
+            - { name: LOG_LEVEL, value: "info" }
+            - { name: DB_HOST, value: "postgres" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_NAME, value: "payments_db" }
+            - { name: DB_USER, value: "payments_user" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: PAYMENTS_DB_PASSWORD }
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: INTERNAL_API_KEY }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 250m, memory: 64Mi }
+          startupProbe:          # espera a que el programa arranque
+            tcpSocket: { port: 3004 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:        # solo recibe peticiones si /health responde bien
+            httpGet: { path: /health, port: 3004 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:         # si deja de aceptar conexiones, se reinicia
+            tcpSocket: { port: 3004 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: payments
+  ports:
+    - port: 3004
+      targetPort: 3004

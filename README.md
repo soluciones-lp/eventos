@@ -28,6 +28,7 @@ En este repositorio está lo que comparten:
 | [docs/](docs/README.md) | Un documento explicativo por cada punto de la lista de tareas |
 | [contratos/](contratos/README.md) | Cómo se comunican los servicios |
 | [infra/docker/](infra/docker/README.md) | Levantar todo con Docker Compose |
+| [infra/kubernetes/](infra/kubernetes/README.md) | Desplegar en un clúster de Kubernetes |
 | [infra/ubuntu/](infra/ubuntu/README.md) | Instalar y desplegar en el servidor |
 | [infra/falco/](infra/falco/README.md) | Vigilancia de los contenedores |
 | [dev/](dev/README.md) | Levantar todo en Windows para programar |

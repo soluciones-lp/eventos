@@ -1,0 +1,94 @@
+# web: las pantallas y la única entrada al sistema.
+# La configuración de Nginx que trae la imagen usa el DNS interno de Docker (127.0.0.11), que aquí no existe.
+# Este ConfigMap la reemplaza. Los nombres (auth, events...) son los Services del clúster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-nginx
+data:
+  default.conf: |
+    server {
+      listen 80;
+      server_name _;
+      root /usr/share/nginx/html;
+      index index.html;
+
+      proxy_set_header Host            $host;
+      proxy_set_header X-Real-IP       $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Request-Id    $request_id;
+      proxy_connect_timeout 5s;
+      proxy_read_timeout    30s;
+
+      location = /health { access_log off; default_type text/plain; return 200 "ok"; }
+
+      # Rutas internas: nunca se publican
+      location ~ ^/api/events/.+/(reserve|release)$ { return 404; }
+      location ~ ^/api/tickets/(batch|validate)     { return 404; }
+
+      # Servicios públicos. payments y notifications no aparecen: son internos.
+      location /api/auth    { rewrite ^/api(/.*)$ $1 break; proxy_pass http://auth:3001; }
+      location /api/events  { rewrite ^/api(/.*)$ $1 break; proxy_pass http://events:3002; }
+      location /api/orders  { rewrite ^/api(/.*)$ $1 break; proxy_pass http://orders:3003; }
+      location /api/tickets { rewrite ^/api(/.*)$ $1 break; proxy_pass http://tickets:3005; }
+      location /api/checkin { rewrite ^/api(/.*)$ $1 break; proxy_pass http://checkin:3007; }
+      location /api/ {
+        default_type application/json;
+        return 404 '{"error":"NOT_FOUND","message":"Ruta no encontrada"}';
+      }
+
+      location / { try_files $uri $uri/ /index.html; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 2   # si un Pod falla, el otro sigue atendiendo
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: web
+          image: ghcr.io/soluciones-lp/entradasya-web:9a427bdf765bd2f3249bbd7e5751e704aece213b
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - { name: nginx, mountPath: /etc/nginx/conf.d }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 250m, memory: 64Mi }
+          startupProbe:
+            httpGet: { path: /health, port: 80 }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health, port: 80 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 80 }
+            periodSeconds: 10
+      volumes:
+        - name: nginx
+          configMap: { name: web-nginx }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: LoadBalancer   # el único público: la nube le asigna una dirección de Internet
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80

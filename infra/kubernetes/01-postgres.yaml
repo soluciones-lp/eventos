@@ -1,0 +1,91 @@
+# PostgreSQL: un servidor con una base de datos por servicio.
+# StatefulSet + volumeClaimTemplates: el Pod conserva su nombre y su disco aunque se recree.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            # Subcarpeta: los discos de la nube traen "lost+found" en la raíz y PostgreSQL exige una carpeta vacía
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: POSTGRES_PASSWORD }
+            - name: AUTH_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: AUTH_DB_PASSWORD }
+            - name: EVENTS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: EVENTS_DB_PASSWORD }
+            - name: ORDERS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: ORDERS_DB_PASSWORD }
+            - name: PAYMENTS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: PAYMENTS_DB_PASSWORD }
+            - name: TICKETS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: TICKETS_DB_PASSWORD }
+            - name: CHECKIN_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: entradasya-secretos, key: CHECKIN_DB_PASSWORD }
+          volumeMounts:
+            - { name: datos, mountPath: /var/lib/postgresql/data }
+            - { name: inicio, mountPath: /docker-entrypoint-initdb.d }
+            - { name: tablas, mountPath: /schemas }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          # Por TCP: mientras crea las bases por primera vez, PostgreSQL solo atiende por socket
+          startupProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 5432 }
+            periodSeconds: 10
+      volumes:
+        # preparar.sh crea los dos ConfigMap
+        - name: inicio
+          configMap: { name: postgres-inicio }
+        - name: tablas
+          configMap: { name: postgres-tablas }
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  type: ClusterIP   # solo se puede usar dentro del clúster
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

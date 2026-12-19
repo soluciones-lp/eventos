@@ -1,0 +1,34 @@
+# Clúster de EKS para EntradasYa, pensado para una demostración: pequeño y fácil de borrar.
+#
+#   eksctl create cluster -f infra/kubernetes/aws/cluster.yaml     (tarda unos 15-20 minutos)
+#   eksctl delete cluster -f infra/kubernetes/aws/cluster.yaml --disable-nodegroup-eviction --wait
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: entradasya
+  region: us-east-1
+
+vpc:
+  nat:
+    gateway: Disable   # los nodos usan subredes públicas: evita el costo del NAT y no necesita una IP elástica
+
+addonsConfig:
+  autoApplyPodIdentityAssociations: true   # da a cada complemento solo los permisos que necesita
+
+addons:
+  - name: eks-pod-identity-agent
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver   # crea los discos de PostgreSQL y de los PDF
+
+managedNodeGroups:
+  - name: nodos-flex
+    # 2 CPU y 8 GB. El plan gratuito de AWS solo permite algunos tipos de máquina; para verlos:
+    #   aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true --query "InstanceTypes[].InstanceType"
+    instanceType: m7i-flex.large
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 2
+    volumeSize: 20
