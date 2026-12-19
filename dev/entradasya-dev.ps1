@@ -6,7 +6,9 @@ param([ValidateSet('iniciar', 'detener', 'estado')] [string]$Accion = 'estado')
 
 $ErrorActionPreference = 'Stop'
 $Raiz = Split-Path -Parent $PSScriptRoot
-$Servicios = Join-Path $Raiz 'servicios'
+# Carpeta con los 8 repositorios entradasya-<servicio>. Por defecto, "repos" junto a este proyecto.
+# Si los tienes en otra carpeta, define la variable de entorno REPOS_DIR con la ruta completa.
+$Repos = if ($env:REPOS_DIR) { $env:REPOS_DIR } else { Join-Path (Split-Path -Parent $Raiz) 'repos' }
 $PidsFile = Join-Path $PSScriptRoot '.pids'
 
 # Dónde está Mailpit. Si lo guardaste en otra carpeta, cambia esta línea
@@ -15,15 +17,15 @@ $MailpitExe = if ($env:MAILPIT_EXE) { $env:MAILPIT_EXE } else { 'C:\mailpit\mail
 
 # Orden de arranque: primero lo que no depende de nadie.
 $Componentes = @(
-    @{ Nombre = 'mailpit';       Puerto = 8025; Carpeta = $null;           Comando = "& '$MailpitExe'";                Salud = 'http://127.0.0.1:8025/' }
-    @{ Nombre = 'auth';          Puerto = 3001; Carpeta = 'auth';          Comando = 'npm start';                       Salud = 'http://127.0.0.1:3001/health' }
-    @{ Nombre = 'events';        Puerto = 3002; Carpeta = 'events';        Comando = '.\.venv\Scripts\python -m app.main'; Salud = 'http://127.0.0.1:3002/health' }
-    @{ Nombre = 'payments';      Puerto = 3004; Carpeta = 'payments';      Comando = 'go run .';                        Salud = 'http://127.0.0.1:3004/health' }
-    @{ Nombre = 'tickets';       Puerto = 3005; Carpeta = 'tickets';       Comando = '.\.venv\Scripts\python -m app.main'; Salud = 'http://127.0.0.1:3005/health' }
-    @{ Nombre = 'notifications'; Puerto = 3006; Carpeta = 'notifications'; Comando = 'npm start';                       Salud = 'http://127.0.0.1:3006/health' }
-    @{ Nombre = 'orders';        Puerto = 3003; Carpeta = 'orders';        Comando = 'npm start';                       Salud = 'http://127.0.0.1:3003/health' }
-    @{ Nombre = 'checkin';       Puerto = 3007; Carpeta = 'checkin';       Comando = 'go run .';                        Salud = 'http://127.0.0.1:3007/health' }
-    @{ Nombre = 'web';           Puerto = 5173; Carpeta = 'web';           Comando = 'npm run dev';                     Salud = 'http://localhost:5173/' }
+    @{ Nombre = 'mailpit';       Puerto = 8025; Carpeta = $null;                      Comando = "& '$MailpitExe'";                Salud = 'http://127.0.0.1:8025/' }
+    @{ Nombre = 'auth';          Puerto = 3001; Carpeta = 'entradasya-auth';          Comando = 'npm start';                       Salud = 'http://127.0.0.1:3001/health' }
+    @{ Nombre = 'events';        Puerto = 3002; Carpeta = 'entradasya-events';        Comando = '.\.venv\Scripts\python -m app.main'; Salud = 'http://127.0.0.1:3002/health' }
+    @{ Nombre = 'payments';      Puerto = 3004; Carpeta = 'entradasya-payments';      Comando = 'go run .';                        Salud = 'http://127.0.0.1:3004/health' }
+    @{ Nombre = 'tickets';       Puerto = 3005; Carpeta = 'entradasya-tickets';       Comando = '.\.venv\Scripts\python -m app.main'; Salud = 'http://127.0.0.1:3005/health' }
+    @{ Nombre = 'notifications'; Puerto = 3006; Carpeta = 'entradasya-notifications'; Comando = 'npm start';                       Salud = 'http://127.0.0.1:3006/health' }
+    @{ Nombre = 'orders';        Puerto = 3003; Carpeta = 'entradasya-orders';        Comando = 'npm start';                       Salud = 'http://127.0.0.1:3003/health' }
+    @{ Nombre = 'checkin';       Puerto = 3007; Carpeta = 'entradasya-checkin';       Comando = 'go run .';                        Salud = 'http://127.0.0.1:3007/health' }
+    @{ Nombre = 'web';           Puerto = 5173; Carpeta = 'entradasya-web';           Comando = 'npm run dev';                     Salud = 'http://localhost:5173/' }
 )
 
 function Get-PuertoPid([int]$Puerto) {
@@ -62,6 +64,11 @@ function Start-Todo {
     if (-not (Test-Path $MailpitExe)) {
         Write-Host "No encuentro Mailpit en $MailpitExe. Cambia `$MailpitExe en este script." -ForegroundColor Yellow
     }
+    $faltan = @($Componentes | Where-Object { $_.Carpeta -and -not (Test-Path (Join-Path $Repos $_.Carpeta)) } | ForEach-Object { $_.Carpeta })
+    if ($faltan.Count) {
+        Write-Host "Faltan repositorios en ${Repos}: $($faltan -join ', '). Mira cómo clonarlos en dev\README.md." -ForegroundColor Red
+        return
+    }
     # Go y otros programas pueden haberse instalado después de abrir esta terminal.
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
@@ -72,7 +79,7 @@ function Start-Todo {
             continue
         }
         if ($c.Nombre -eq 'mailpit' -and -not (Test-Path $MailpitExe)) { continue }
-        $dir = if ($c.Carpeta) { Join-Path $Servicios $c.Carpeta } else { $PSScriptRoot }
+        $dir = if ($c.Carpeta) { Join-Path $Repos $c.Carpeta } else { $PSScriptRoot }
         $titulo = "EntradasYa - $($c.Nombre) ($($c.Puerto))"
         # -NoExit: si el servicio falla, la ventana queda abierta y se puede leer el error.
         $script = "`$Host.UI.RawUI.WindowTitle = '$titulo'; Set-Location -LiteralPath '$dir'; $($c.Comando)"

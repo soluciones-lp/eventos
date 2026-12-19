@@ -10,8 +10,9 @@ Se pueden abrir con doble clic o desde una terminal: `.\dev\iniciar.cmd`.
 
 ## Requisitos (una sola vez)
 
+- Los 8 repositorios `entradasya-<servicio>` clonados en una carpeta `repos` junto a este proyecto ([cómo clonarlos](../infra/docker/README.md#paso-3-clonar-los-8-repositorios-y-configurar-las-variables)). Si están en otra carpeta, define la variable de entorno `REPOS_DIR` con la ruta completa.
 - PostgreSQL con las bases creadas y el `.env` de cada servicio (ver el README de cada uno).
-- `npm install` en `auth`, `notifications`, `orders` y `web`.
+- `npm ci` en `auth`, `notifications`, `orders` y `web`.
 - `.venv` creado en `events` y `tickets` (`python -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`).
 - Go instalado (para `payments` y `checkin`).
 - Mailpit en `C:\mailpit\mailpit.exe`. Si está en otra carpeta, cambia `$MailpitExe` en `entradasya-dev.ps1`.
