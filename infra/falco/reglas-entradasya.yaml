@@ -1,0 +1,17 @@
+# Reglas propias de EntradasYa. Se suman a las que Falco trae por defecto.
+
+# Los 8 servicios nunca abren una shell por su cuenta: si aparece una, alguien entró al contenedor
+# o logró ejecutar comandos a través de un fallo del servicio.
+# La regla por defecto "Terminal shell in container" solo detecta shells interactivas; esta, también
+# las que no tienen terminal, que son las que suele usar un atacante.
+- rule: Shell en un servicio de EntradasYa
+  desc: Se ejecutó una shell dentro de un contenedor de EntradasYa
+  condition: >
+    spawned_process and container
+    and container.image.repository contains "/entradasya-"
+    and proc.name in (sh, ash, bash, dash, zsh)
+  output: >
+    Shell en un servicio de EntradasYa | contenedor=%container.name imagen=%container.image.repository
+    usuario=%user.name comando=%proc.cmdline padre=%proc.pname terminal=%proc.tty
+  priority: WARNING
+  tags: [entradasya, shell, T1059]

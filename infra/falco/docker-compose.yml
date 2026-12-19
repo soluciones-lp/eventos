@@ -1,0 +1,21 @@
+# Falco vigila los contenedores mientras corren y avisa de conductas sospechosas.
+# Va aparte del Compose de EntradasYa: observa todos los contenedores de esta máquina desde el kernel.
+#
+#   docker compose up -d        → empieza a vigilar
+#   docker compose logs -f      → ver las alertas
+name: falco
+
+services:
+  falco:
+    image: falcosecurity/falco:0.45.2@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+    # Alertas como texto en los logs. rule_matching=all: si una acción cumple varias reglas, se muestran todas.
+    command: ["/usr/bin/falco", "-o", "rule_matching=all", "-o", "log_syslog=false", "-o", "syslog_output.enabled=false"]
+    # Solo los permisos que necesita el sensor eBPF, en lugar de "privileged: true"
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, SYS_RESOURCE, SYS_PTRACE]
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock:ro   # para saber el nombre y la imagen de cada contenedor
+      - /proc:/host/proc:ro
+      - /etc:/host/etc:ro
+      - ./reglas-entradasya.yaml:/etc/falco/rules.d/entradasya.yaml:ro
+    restart: "no"
