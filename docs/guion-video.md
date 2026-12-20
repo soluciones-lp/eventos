@@ -108,13 +108,13 @@ El orden no sigue la numeración de la lista: va de lo más simple a la nube, pa
 
 **MOSTRAR:** el trabajo `seguridad` de una ejecución, con sus pasos.
 
-> Usamos cuatro scanners, y cada uno mira algo distinto. Hadolint revisa el Dockerfile. Semgrep busca errores de seguridad en nuestro código. Trivy busca fallos conocidos en las dependencias y en la imagen terminada. Y como scanner adicional agregamos Gitleaks, que busca contraseñas subidas por error, incluso en commits antiguos.
+> Usamos tres scanners, y cada uno mira algo distinto. Semgrep busca errores de seguridad en el código que escribimos nosotros. Grype busca fallos conocidos en lo que usamos de otros: las dependencias y la imagen terminada. Por eso se ejecuta dos veces. Y Gitleaks busca contraseñas subidas por error, incluso en commits antiguos.
 >
 > Si encuentran algo grave, el pipeline se detiene.
 
 **MOSTRAR:** la tabla de hallazgos de `docs/punto-7-scanners.md`.
 
-> Y sí encontraron problemas reales. El más importante fue un fallo crítico en PyJWT, la librería que valida las sesiones en los servicios de Python. También uno crítico en la conexión a la base de datos de los servicios de Go. Los corregimos actualizando las versiones y volvimos a probar la compra completa.
+> Durante el proyecto aparecieron problemas reales. El más importante fue un fallo crítico en PyJWT, la librería que valida las sesiones en los servicios de Python. También uno crítico en la conexión a la base de datos de los servicios de Go. Los corregimos actualizando las versiones y volvimos a probar la compra completa.
 >
 > Los scanners revisan la imagen antes de usarla. Luis explica qué pasa después.
 
