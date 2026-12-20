@@ -1,13 +1,15 @@
-# EntradasYa v1
+# EntradasYa
 
-## Documento de requerimientos del proyecto de clase
+Plataforma para vender entradas de eventos, dividida en 8 microservicios.
 
--   **Materia / módulo:** Contenedores
--   **Versión del documento:** 1.0
--   **Alcance:** Versión 1 del sistema: servicios comunicados por REST,
-    sin contenedores.
+**Cómo se despliega hoy:** en **Kubernetes, en la nube (Amazon EKS)**. Empieza por
+[docs/kubernetes.md](docs/kubernetes.md).
 
-------------------------------------------------------------------------
+| Etapa | Cómo corre | Estado |
+|---|---|---|
+| Versión 1 | Sin contenedores, en un servidor Ubuntu | Histórica: ya no se usa |
+| Docker | Un contenedor por servicio, con Docker Compose | Para probar en una PC |
+| **Kubernetes** | **Clúster en AWS, con las imágenes firmadas** | **Es el despliegue actual** |
 
 ## Dónde está cada cosa
 
@@ -27,15 +29,25 @@ En este repositorio está lo que comparten:
 |---|---|
 | [docs/](docs/README.md) | Un documento explicativo por cada punto de la lista de tareas |
 | [contratos/](contratos/README.md) | Cómo se comunican los servicios |
+| [infra/kubernetes/](infra/kubernetes/README.md) | **Desplegar en Kubernetes** (el despliegue actual) |
 | [infra/docker/](infra/docker/README.md) | Levantar todo con Docker Compose |
-| [infra/kubernetes/](infra/kubernetes/README.md) | Desplegar en un clúster de Kubernetes |
-| [infra/ubuntu/](infra/ubuntu/README.md) | Instalar y desplegar en el servidor |
 | [infra/falco/](infra/falco/README.md) | Vigilancia de los contenedores |
 | [dev/](dev/README.md) | Levantar todo en Windows para programar |
 | [practicas/](practicas/servidor-web-docker.md) | Servidor web solo con comandos de Docker |
 | [bitacora/](bitacora/README.md) | Problemas encontrados y sus soluciones |
+| [infra/ubuntu/](infra/ubuntu/README.md) | Histórico: instalación de la versión 1 sin contenedores |
 
 ------------------------------------------------------------------------
+
+## Documento de requerimientos del proyecto de clase
+
+-   **Materia / módulo:** Contenedores
+-   **Versión del documento:** 1.0
+-   **Alcance:** Versión 1 del sistema: servicios comunicados por REST,
+    sin contenedores.
+
+> Este documento describe la **versión 1**. Por eso habla de un servidor Ubuntu y deja
+> fuera los contenedores y Kubernetes, que se agregaron en las etapas siguientes.
 
 ## 1. Descripción general
 

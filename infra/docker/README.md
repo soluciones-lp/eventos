@@ -37,7 +37,7 @@ PostgreSQL y Mailpit usan sus imágenes oficiales (`postgres:16-alpine`, `axllen
 
 > ⚠️ Docker usa el puerto **80** para la web. Si XAMPP o IIS están encendidos, apágalos primero (es el mismo conflicto de la bitácora D-05).
 
-### En Ubuntu (el servidor)
+### En Ubuntu (opcional, si tu PC usa Linux)
 
 ```bash
 # 1. Quitar versiones viejas (puede decir que no hay nada instalado: es normal)
@@ -97,7 +97,7 @@ mi-carpeta/
     └── ... (los 8)
 ```
 
-Desde la raíz de este proyecto, clona la rama `develop` de los 8. Son privados: necesitas ser miembro de `soluciones-lp`.
+Desde la raíz de este proyecto, clona la rama `develop` de los 8. Son públicos: no necesitas iniciar sesión.
 
 ```powershell
 # PowerShell

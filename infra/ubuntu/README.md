@@ -1,4 +1,21 @@
-# Instalación en Ubuntu (servidor o WSL)
+# Versión 1: instalación en Ubuntu, sin contenedores (histórico)
+
+> **Ya no se usa.** EntradasYa se despliega en Kubernetes: ver [docs/kubernetes.md](../../docs/kubernetes.md) e [infra/kubernetes](../kubernetes/README.md). No hace falta Ubuntu para ejecutar ni evaluar el proyecto.
+
+Esta carpeta se conserva porque fue la primera etapa del proyecto: la versión 1 pedía instalar los servicios directamente en un servidor.
+
+## Qué cambió al pasar a Kubernetes
+
+| | Versión 1: Ubuntu | Ahora: Kubernetes |
+|---|---|---|
+| Cómo corre cada servicio | Un proceso de systemd | Un contenedor dentro de un Pod |
+| Programas necesarios | Node.js, Python y Go instalados en el servidor | Cada imagen trae lo suyo |
+| Si un servicio se cae | systemd lo reinicia en esa misma máquina | Kubernetes lo reinicia o crea otro Pod |
+| Contraseñas | Archivos en `/etc/entradasya` | Un Secret del clúster |
+| Entrada de los usuarios | Nginx en el servidor | Nginx en el Pod `web`, con un balanceador público |
+| Volver a la versión anterior | Reinstalar el código anterior | `kubectl rollout undo` |
+
+## Qué instala
 
 `instalar.sh` deja EntradasYa v1 completo funcionando en una máquina Ubuntu 24.04 o 26.04, sin contenedores, como pide la v1:
 
@@ -16,7 +33,7 @@ Todos los servicios corren con el usuario del sistema `entradasya`, no con root.
 
 ## Ejecutarlo
 
-El código de los servicios está en 8 repositorios. Clónalos antes en una carpeta `repos` **junto** a este proyecto. El servidor usa la rama `main` de cada uno:
+Solo si quieres reproducir la versión 1. El código está en 8 repositorios públicos. Clónalos en una carpeta `repos` **junto** a este proyecto:
 
 ```bash
 for s in web auth events orders payments tickets notifications checkin; do
@@ -42,45 +59,18 @@ Variables opcionales:
 - `PUBLIC_URL=http://<ip-del-servidor>`: la dirección del enlace "Mis entradas" en el correo. Por defecto, `http://localhost`.
 - `NODE_VERSION=24.21.0`: la versión de Node.js que se descarga de nodejs.org (Node no está en los repositorios de Ubuntu 26.04).
 
-## Pipeline de despliegue (criterio de aceptación 4)
+## El despliegue automático que tuvo
 
-Hay dos tipos de pipeline:
+La versión 1 incluía un pipeline, "Desplegar", que actualizaba el servidor. Usaba un **runner propio**: un programa instalado en el servidor que ejecutaba los trabajos de GitHub Actions.
 
-- **En cada repositorio `entradasya-<servicio>`:** cada push a `develop` pasa los scanners, prueba la imagen y la publica firmada. No toca el servidor.
-- **En este repositorio, [`desplegar.yml`](../../.github/workflows/desplegar.yml):** instala en el servidor la rama `main` de los servicios.
+Se retiró en diciembre de 2026 por dos motivos:
 
-Para llevar un cambio al servidor:
+- El proyecto pasó a Kubernetes y ya no hay un servidor Ubuntu que actualizar.
+- Los repositorios se hicieron públicos. Con un runner propio en un repositorio público, un desconocido podría proponer un pull request que se ejecute en nuestra máquina.
 
-1. Fusiona `develop` con `main` en el repositorio del servicio.
-2. Aquí, entra en **Actions → Desplegar → Run workflow** y elige el servicio, o `todo`.
+El pipeline y el instalador del runner siguen disponibles en el [historial](https://github.com/soluciones-lp/eventos/blob/a21413c/.github/workflows/desplegar.yml). Las pruebas de ese despliegue están en la [bitácora](../../bitacora/general.md).
 
-También se ejecuta solo, con `todo`, cuando cambian en `main` el instalador, Nginx o el propio pipeline. El despliegue reinicia solo el servicio elegido y comprueba su `/health`. Si no responde, el pipeline sale en rojo.
-
-### El secreto REPOS_TOKEN
-
-Los repositorios son privados y el pipeline de este no puede leerlos por sí solo. Necesita un token de **solo lectura**, que se crea una vez:
-
-1. En GitHub: **Settings (de tu cuenta) → Developer settings → Fine-grained tokens → Generate new token**.
-2. **Resource owner:** `soluciones-lp`. **Only select repositories:** los 8 `entradasya-<servicio>`.
-3. **Permissions → Repository permissions → Contents:** `Read-only`. Nada más.
-4. Copia el token. En este repositorio: **Settings → Secrets and variables → Actions → New repository secret**, con el nombre `REPOS_TOKEN`.
-
-El token vence en la fecha que elijas. Cuando pase, el despliegue falla al descargar los repositorios: genera otro y actualiza el secreto.
-
-### El runner
-
-GitHub no puede entrar al servidor desde internet (y menos a un WSL), así que el servidor tiene un **runner propio** que se conecta a GitHub y espera trabajos. Se instala una sola vez:
-
-1. En GitHub: **Settings → Actions → Runners → New self-hosted runner**, Linux x64. Copia el valor de `--token` de la línea `./config.sh ...` (vence en 1 hora).
-2. En el servidor:
-   ```bash
-   sudo bash infra/ubuntu/instalar-runner.sh https://github.com/<usuario>/<repositorio>
-   ```
-   Pide el token, sin mostrarlo en pantalla.
-
-El runner corre como el usuario `github-runner`. Lo **único** que puede hacer como root es ejecutar `instalar.sh` del repositorio descargado (regla en `/etc/sudoers.d/entradasya-deploy`).
-
-⚠️ **Usa el runner propio solo con un repositorio privado.** En un repositorio público, cualquiera puede abrir un pull request con un pipeline que se ejecutaría en tu servidor. GitHub lo advierte en su documentación de runners propios.
+Los 8 pipelines de los servicios no usan ese runner: corren en las máquinas de GitHub.
 
 ## Comandos útiles
 

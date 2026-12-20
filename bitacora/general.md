@@ -143,6 +143,7 @@ Ensayo del despliegue en un Ubuntu 26.04.1 LTS dentro de WSL 2, antes de tener e
 - **Fecha:** 17/11/2026 · **Tipo:** despliegue
 - **Riesgo:** con un runner propio (self-hosted) en un repositorio **público**, cualquiera puede abrir un pull request con un pipeline que se ejecutaría en nuestra máquina.
 - **Medida tomada:** el repositorio se pasó a **privado** antes de registrar el runner. Además, el usuario `github-runner` solo puede ejecutar como root `instalar.sh` (`/etc/sudoers.d/entradasya-deploy`).
+- **Actualización (20/12/2026):** el despliegue pasó a Kubernetes. Se eliminó el runner y el pipeline "Desplegar", y después los 9 repositorios se hicieron **públicos**.
 
 ### D-11 · GitHub Actions no se ejecuta: "Your account's billing is currently locked"
 - **Fecha:** 18/11/2026 · **Tipo:** despliegue

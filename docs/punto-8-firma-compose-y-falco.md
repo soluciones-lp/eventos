@@ -53,7 +53,7 @@ flowchart LR
 
 Como no hay una clave guardada, no hay clave que se pueda robar. Se firma el digest (la huella exacta de la imagen) y no la etiqueta, porque una etiqueta puede pasar a apuntar a otra imagen.
 
-**Cómo comprobarlo.** Necesitas Cosign (`winget install Sigstore.Cosign --rename cosign`) y una sesión en `ghcr.io`, porque las imágenes son privadas. El comando va en una sola línea:
+**Cómo comprobarlo.** Necesitas Cosign (`winget install Sigstore.Cosign --rename cosign`) y una sesión en `ghcr.io`, porque las imágenes siguen siendo privadas, aunque los repositorios sean públicos. El comando va en una sola línea:
 
 ```bash
 cosign verify ghcr.io/soluciones-lp/entradasya-auth:develop --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/soluciones-lp/entradasya-auth/.github/workflows/ci.yml@refs/heads/develop
