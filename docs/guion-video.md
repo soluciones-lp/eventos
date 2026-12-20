@@ -126,9 +126,9 @@ Señalar `-p`, `--network` y `-v` al nombrarlos.
 >
 > Cada vez que alguien hace push en `develop`, se ejecuta un pipeline de GitHub Actions.
 
-**MOSTRAR:** `repos/entradasya-auth/.github/workflows/ci.yml`, líneas 5 a 8: `on: push: branches: [develop]`. Unos segundos, y pasar a https://github.com/soluciones-lp/entradasya-auth/actions y abrir la última ejecución en verde. Señalar las tres cajas: `seguridad`, `ci` y `publicar`.
+**MOSTRAR:** `repos/entradasya-auth/.github/workflows/ci.yml`, líneas 5 a 8: `on: push: branches: [develop]`. Unos segundos, y pasar a https://github.com/soluciones-lp/entradasya-auth/actions y abrir la última ejecución en verde. Señalar las cuatro cajas: `seguridad`, `ci`, `publicar` y `desplegar`.
 
-> Tiene tres trabajos, uno detrás de otro. El primero, seguridad, revisa el código. El segundo construye la imagen, la arranca y comprueba que responde. El tercero la publica y la firma. Si uno falla, los siguientes no se ejecutan: un error no llega a publicarse.
+> Tiene cuatro trabajos, uno detrás de otro. El primero, seguridad, revisa el código. El segundo construye la imagen, la arranca y comprueba que responde. El tercero la publica y la firma. El cuarto la despliega en AWS. Si uno falla, los siguientes no se ejecutan: un error detectado no llega a los usuarios.
 
 **HACER:** en esa misma página, bajar hasta **Artifacts**. Señalar `auth-imagen`, `auth-paquete`, `auth-seguridad-codigo` y `auth-seguridad-imagen`.
 

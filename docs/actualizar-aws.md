@@ -1,83 +1,96 @@
 # Llevar un cambio a AWS
 
-**¿Un push actualiza AWS?** No. El push publica la imagen nueva, pero el clúster sigue con la anterior hasta que alguien aplica el cambio.
+**¿Un push actualiza AWS?** Sí, si es en la rama `develop` de un servicio y el clúster está encendido. El cambio solo llega si pasa los scanners, las pruebas y la firma.
 
 ```mermaid
-flowchart LR
-  P["Push a develop"] --> C["El pipeline revisa,<br/>construye, prueba y firma"]
-  C --> G[("GitHub Packages:<br/>imagen nueva")]
-  G --> Y["A mano: poner la versión<br/>nueva en el YAML"]
-  Y --> K["A mano:<br/>kubectl apply"]
-  K --> A["AWS usa la<br/>imagen nueva"]
+flowchart TD
+  P["Push a develop"] --> S["1. seguridad:<br/>Semgrep, Gitleaks y Grype"]
+  S -->|Pasa| C["2. ci:<br/>construye, escanea y prueba"]
+  C -->|Pasa| U["3. publicar:<br/>publica y firma la imagen"]
+  U --> Q{"¿El clúster está<br/>encendido?"}
+  Q -->|No| N["Termina en verde,<br/>sin desplegar"]
+  Q -->|Sí| D["4. desplegar:<br/>pone la imagen nueva"]
+  D --> R{"¿Arrancó?"}
+  R -->|Sí| OK["Los usuarios ven<br/>la versión nueva"]
+  R -->|No| V["Vuelve a la anterior<br/>y el pipeline queda en rojo"]
 ```
 
-Es así porque cada archivo de [infra/kubernetes/](../infra/kubernetes/README.md) indica la versión exacta de la imagen, por su commit:
+Si falla un trabajo, los siguientes no se ejecutan.
 
-```yaml
-image: ghcr.io/soluciones-lp/entradasya-web:9a427bdf765bd2f3249bbd7e5751e704aece213b
+| Si cambias… | ¿Se despliega solo? |
+|---|---|
+| La web o un servicio, en `develop` | **Sí** |
+| `infra/kubernetes/*.yaml` | No: hay que aplicarlo a mano (ver abajo) |
+| `infra/kubernetes/aws/cluster.yaml` (las máquinas) | No: se cambia con `eksctl` o se recrea el clúster |
+
+## Cómo entra GitHub en AWS
+
+No hay ninguna clave de AWS guardada en GitHub.
+
+```mermaid
+sequenceDiagram
+  participant P as Pipeline
+  participant G as GitHub
+  participant A as AWS
+  participant K as Clúster
+  P->>G: ¿Quién soy?
+  G-->>P: Identidad: repositorio y rama
+  P->>A: Presenta esa identidad
+  Note over A: ¿Es uno de los 8 repositorios,<br/>en la rama develop?
+  A-->>P: Permiso temporal
+  P->>K: Actualiza su servicio
 ```
 
-## Qué falta después del push
+El permiso está limitado en dos lugares:
 
-| Si cambias… | Qué hace el push | Qué falta para verlo en AWS |
-|---|---|---|
-| La web o un servicio (rama `develop`) | Publica la imagen firmada | Poner la versión nueva y aplicarla |
-| `infra/kubernetes/*.yaml` | Solo guarda el archivo | `kubectl apply` |
-| `infra/kubernetes/aws/cluster.yaml` (las máquinas) | Solo guarda el archivo | Cambiarlo con `eksctl` o recrear el clúster |
+| Dónde | Qué puede hacer |
+|---|---|
+| En AWS: rol `EntradasYaDespliegue` | Solo consultar este clúster |
+| En Kubernetes: [permiso-despliegue.yaml](../infra/kubernetes/aws/permiso-despliegue.yaml) | Solo actualizar los 8 servicios. No puede leer los Secrets, borrar recursos ni tocar la base de datos |
 
-## Actualizar un servicio
+Un pull request de otra persona no puede desplegar: AWS solo acepta la rama `develop` de nuestros repositorios.
 
-El ejemplo usa `web`. Los comandos se ejecutan en **Git Bash**, con el clúster [encendido](../infra/kubernetes/aws/encender-y-apagar.md).
+## Configurarlo
 
-**1. Haz push en `develop`** del repositorio del servicio y espera a que el pipeline termine en verde. Si falla, la imagen no existe.
+**Una sola vez por cuenta de AWS:** [rol-despliegue.sh](../infra/kubernetes/aws/rol-despliegue.sh) crea el rol. El valor que muestra al final se guarda en cada repositorio como el secreto `AWS_ROL`.
 
-**2. Copia el commit:**
+**Cada vez que se crea el clúster:** [activar-despliegue.sh](../infra/kubernetes/aws/activar-despliegue.sh) da acceso a los pipelines y pone la última versión de cada servicio. Es un paso de [encender-y-apagar.md](../infra/kubernetes/aws/encender-y-apagar.md).
+
+## Comprobarlo
+
+1. Haz un cambio visible en `entradasya-web` y súbelo a `develop`.
+2. En **Actions**, espera a que terminen los cuatro trabajos.
+3. Recarga la web pública. Para ver qué versión corre:
 
 ```bash
-cd "/d/diplomado/MODULO III/repos/entradasya-web"
-git switch develop && git pull
-git rev-parse HEAD
+kubectl get deployment web -n entradasya -o jsonpath='{.spec.template.spec.containers[0].image}'
 ```
 
-**3. Cambia la versión** en `infra/kubernetes/10-web.yaml`: en la línea `image:`, reemplaza el código que va después de los dos puntos por ese commit.
+## Cambiar los archivos de Kubernetes
 
-**4. Comprueba que estás en el clúster de AWS.** Debe terminar en `entradasya.us-east-1.eksctl.io`.
-
-```bash
-cd "/d/diplomado/MODULO III/proyecto"
-kubectl config current-context
-```
-
-**5. Aplica el cambio y espera el resultado:**
+Desde **Git Bash**, en la carpeta del proyecto y conectado al clúster de AWS:
 
 ```bash
 kubectl apply -n entradasya -f infra/kubernetes/10-web.yaml
-kubectl rollout status deployment/web -n entradasya
+bash infra/kubernetes/aws/activar-despliegue.sh
 ```
 
-Termina con `successfully rolled out`.
+El segundo comando hace falta porque los YAML indican una versión fija de la imagen: al aplicarlos, el servicio vuelve a esa versión, que puede ser antigua.
 
-**6. Sube el YAML a este repositorio**, para que quede registrado qué versión está en AWS.
-
-## Casos particulares
-
-- **`tickets` se corta unos segundos al actualizarse.** Su disco solo se conecta a una máquina, así que Kubernetes detiene el Pod viejo antes de arrancar el nuevo. En los demás servicios primero arranca el nuevo.
-- **Solo cambió la configuración de Nginx** (el ConfigMap de `10-web.yaml`): Nginx no la recarga solo. Después de aplicarla, ejecuta `kubectl rollout restart deployment/web -n entradasya`.
-- **Cambiaron las tablas de un servicio** (`sql/schema.sql`): aplicar los archivos no modifica una base que ya existe. Las tablas se crean solo la primera vez, cuando el disco está vacío.
+- **Si cambió la configuración de Nginx** en `10-web.yaml`, ejecuta además `kubectl rollout restart deployment/web -n entradasya`: Nginx no la recarga solo.
+- **Si aplicaste `08-notifications.yaml`**, vuelve a poner la dirección pública en los correos (último paso de [Encender](../infra/kubernetes/aws/encender-y-apagar.md#encender)).
 
 ## Si algo falla
 
 | Qué se ve | Qué hacer |
 |---|---|
-| El Pod queda en `ImagePullBackOff` | El commit está mal copiado, el pipeline no terminó o venció el token de GitHub |
-| El `rollout status` no termina | Mira el error con `kubectl logs deployment/web -n entradasya` |
-| La versión nueva no funciona | Vuelve a la anterior con `kubectl rollout undo deployment/web -n entradasya`, y deja también la versión anterior en el YAML |
+| `desplegar` avisa de que el clúster no está encendido | Es normal. La imagen queda publicada y se usará al encenderlo |
+| `desplegar` dice `La versión nueva no arrancó` | La web sigue con la versión anterior. Revisa el error y vuelve a subir el cambio |
+| `desplegar` falla con `Unauthorized` o `Forbidden` | Falta ejecutar `activar-despliegue.sh` en ese clúster |
+| La versión nueva arranca, pero funciona mal | `kubectl rollout undo deployment/web -n entradasya`, y corrige el código en `develop` |
 
-## ¿Por qué no es automático?
+## Límites
 
-Se podría hacer con un pipeline que actualice AWS después de publicar. No lo hicimos por dos motivos:
-
-- **El clúster no está siempre encendido.** Se crea para la demostración y después se borra, para no pagar de más. El despliegue fallaría cada vez que esté apagado.
-- **Se necesitaría dar a GitHub un permiso en la cuenta de AWS.**
-
-En resumen: la construcción, las pruebas y la firma son automáticas. El despliegue se aprueba a mano, con una versión exacta, y así siempre se sabe qué está corriendo.
+- **Cada push a `develop` llega a los usuarios.** Los scanners y las pruebas no detectan todos los errores. En un sistema real se desplegaría desde `main`, después de una revisión.
+- **`tickets` se corta unos segundos al actualizarse.** Su disco solo se conecta a una máquina, así que el Pod viejo se detiene antes de arrancar el nuevo. Los demás servicios arrancan primero el nuevo.
+- **Los cambios en las tablas (`sql/schema.sql`) no se aplican** a una base que ya existe. Las tablas se crean solo la primera vez.

@@ -17,7 +17,7 @@ Para grabar el video de la entrega: [guion-video.md](guion-video.md).
 
 Para crear y borrar el clúster de AWS: [encender-y-apagar.md](../infra/kubernetes/aws/encender-y-apagar.md).
 
-Para llevar a AWS un cambio de un servicio: [actualizar-aws.md](actualizar-aws.md).
+Cómo llega a AWS cada cambio, de forma automática: [actualizar-aws.md](actualizar-aws.md).
 
 El punto 2 es una investigación aparte y no forma parte de este proyecto.
 
@@ -29,6 +29,7 @@ flowchart LR
   B --> C["Construir la imagen<br/>(puntos 5 y 6)"]
   C --> D["Escanear y probar<br/>la imagen (punto 7)"]
   D --> E["Publicar y firmar<br/>(punto 8)"]
+  E --> F["Desplegar en AWS<br/>(trabajo final)"]
 ```
 
 Docker Compose levanta los 8 servicios del sistema (puntos 1 y 8), y Falco los vigila mientras corren (punto 8). Kubernetes ejecuta en la nube las mismas imágenes firmadas (trabajo final). El punto 4 es una práctica independiente.

@@ -19,13 +19,14 @@ Este repositorio, `eventos`, guarda lo que comparten: contratos, Docker Compose,
 
 ## Qué hace el pipeline
 
-Está en `.github/workflows/ci.yml` de cada repositorio y tiene tres trabajos. Si uno falla, los siguientes no se ejecutan.
+Está en `.github/workflows/ci.yml` de cada repositorio y tiene cuatro trabajos. Si uno falla, los siguientes no se ejecutan.
 
 | Trabajo | Qué hace |
 |---|---|
 | `seguridad` | Pasa los scanners al código ([punto 7](punto-7-scanners.md)) |
 | `ci` | Construye la imagen, la escanea, la arranca y comprueba que responde |
 | `publicar` | Publica esa misma imagen en GitHub Packages y la firma ([punto 8](punto-8-firma-compose-y-falco.md)) |
+| `desplegar` | Pone esa imagen en el clúster de AWS, si está encendido |
 
 ```mermaid
 flowchart TD
@@ -33,6 +34,8 @@ flowchart TD
   S -->|Pasa| C["2. ci"]
   C -->|Pasa| PU["3. publicar"]
   PU --> G[("GitHub Packages:<br/>imagen firmada")]
+  PU -->|Pasa| D["4. desplegar"]
+  D --> K["Clúster de AWS"]
   S -.->|Guarda| A1["Artifact:<br/>seguridad-codigo"]
   C -.->|Guarda| A2["Artifacts: imagen,<br/>paquete y seguridad-imagen"]
 ```
@@ -64,7 +67,7 @@ La imagen dura menos porque es la que más pesa y el espacio de GitHub es limita
 ## Cómo comprobarlo
 
 1. Abre un repositorio, por ejemplo [entradasya-auth](https://github.com/soluciones-lp/entradasya-auth/actions), y entra en **Actions**.
-2. Abre la ejecución más reciente: se ven los tres trabajos.
+2. Abre la ejecución más reciente: se ven los cuatro trabajos.
 3. Al final de la página están los **Artifacts**.
 4. Para ejecutarlo sin hacer cambios: **CI auth → Run workflow**, rama `develop`. Tarda unos 4 minutos.
 
@@ -76,15 +79,6 @@ docker load -i auth-imagen.tar.gz
 
 ## Cómo llega un cambio a Kubernetes
 
-```mermaid
-flowchart LR
-  D["Push a develop"] --> P["Pipeline del servicio"]
-  P --> G[("GitHub Packages:<br/>imagen firmada")]
-  G --> Y["Se pone la versión<br/>nueva en el YAML"]
-  Y --> K["kubectl apply"]
-  K --> A["Clúster de AWS"]
-```
-
-El pipeline termina al publicar la imagen. El despliegue en AWS se hace a mano, indicando la versión exacta: los pasos están en [actualizar-aws.md](actualizar-aws.md).
+Lo hace el cuarto trabajo, `desplegar`: pone en el clúster la imagen recién firmada y espera a que arranque. Si no arranca, vuelve a la versión anterior. Los detalles y el permiso que usa están en [actualizar-aws.md](actualizar-aws.md).
 
 Los trabajos corren en las máquinas de GitHub, no en una nuestra. Por eso los repositorios pueden ser públicos sin riesgo para nuestros equipos.

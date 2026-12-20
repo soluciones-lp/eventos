@@ -8,6 +8,9 @@ Para encenderlo y apagarlo paso a paso, sigue [encender-y-apagar.md](encender-y-
 |---|---|
 | [cluster.yaml](cluster.yaml) | El clúster: una máquina `m7i-flex.large` (2 CPU, 8 GB) en `us-east-1` |
 | [disco.yaml](disco.yaml) | El tipo de disco por defecto; EKS no trae uno |
+| [rol-despliegue.sh](rol-despliegue.sh) | Crea, una sola vez, el rol con el que despliegan los pipelines |
+| [activar-despliegue.sh](activar-despliegue.sh) | Conecta un clúster nuevo con los pipelines y pone las últimas versiones |
+| [permiso-despliegue.yaml](permiso-despliegue.yaml) | Lo que los pipelines pueden hacer dentro del clúster |
 | [permisos-eks.json](permisos-eks.json) | El permiso de EKS para el usuario de AWS que crea el clúster |
 
 Necesitas `aws` con sesión iniciada, `kubectl` y `eksctl` (`winget install eksctl.eksctl`). Los comandos son para Git Bash, desde la raíz del proyecto.
@@ -26,7 +29,7 @@ kubectl config current-context      # debe terminar en entradasya.us-east-1.eksc
 kubectl apply -f infra/kubernetes/aws/disco.yaml
 ```
 
-Después sigue la [guía general](../README.md#desplegar) desde el paso 2: token, `preparar.sh` y `kubectl apply`.
+Después sigue la [guía general](../README.md#desplegar) desde el paso 2: token, `preparar.sh` y `kubectl apply`. Al final, ejecuta `bash infra/kubernetes/aws/activar-despliegue.sh` para que los push a `develop` se desplieguen solos ([cómo funciona](../../../docs/actualizar-aws.md)).
 
 ## Borrar todo
 

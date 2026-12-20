@@ -83,7 +83,7 @@ kubectl port-forward -n entradasya service/mailpit 8026:8025
 ## Decisiones
 
 - **Contraseñas en un Secret.** `preparar.sh` las genera al azar dentro del clúster; no están en ningún archivo.
-- **Imágenes con la etiqueta del commit**, no `develop`. Se sabe qué versión corre y se puede volver a la anterior. Para actualizar un servicio, cambia la etiqueta en su archivo y repite `kubectl apply`.
+- **Imágenes con la etiqueta del commit**, no `develop`. Se sabe qué versión corre y se puede volver a la anterior. En AWS, los pipelines ponen la versión nueva solos ([actualizar-aws.md](../../docs/actualizar-aws.md)).
 - **`readinessProbe` usa `/health`, `livenessProbe` no.** `/health` también comprueba la base de datos. Si decidiera los reinicios, una caída de PostgreSQL reiniciaría todos los servicios sin arreglar nada.
 - **Nginx con otra configuración.** La de la imagen usa el DNS interno de Docker, que en Kubernetes no existe. Un ConfigMap la reemplaza sin cambiar la imagen.
 - **PostgreSQL con una sola réplica.** Tiene disco propio, pero no respaldo automático. Para un sistema real convendría un servicio administrado de la nube.
