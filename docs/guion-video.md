@@ -252,7 +252,7 @@ Señalar `-p`, `--network` y `-v` al nombrarlos.
 - [ ] **Vale:** la imagen `fpl3001/entradasya-auth:v4` en la PC donde se graba.
 - [ ] **Luis:** sesión en `ghcr.io` renovada (`docker login ghcr.io`), `cosign verify` probado y el panel de Falco encendido.
 - [ ] **Fernando:** clúster de AWS encendido al menos una hora antes, con todos los pasos de `infra/kubernetes/aws/encender-y-apagar.md`, incluido `activar-despliegue.sh`.
-- [ ] **En la web de AWS:** crear las tres cuentas y un evento publicado. La base empieza vacía.
+- [ ] **En la web de AWS:** cargar las tres cuentas y el evento con `bash infra/kubernetes/datos-de-prueba.sh`. La base empieza vacía.
 - [ ] Ensayar todo una vez con cronómetro.
 
 ## Consejos

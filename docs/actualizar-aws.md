@@ -78,7 +78,7 @@ bash infra/kubernetes/aws/activar-despliegue.sh
 El segundo comando hace falta porque los YAML indican una versión fija de la imagen: al aplicarlos, el servicio vuelve a esa versión, que puede ser antigua.
 
 - **Si cambió la configuración de Nginx** en `10-web.yaml`, ejecuta además `kubectl rollout restart deployment/web -n entradasya`: Nginx no la recarga solo.
-- **Si aplicaste `08-notifications.yaml`**, vuelve a poner la dirección pública en los correos (último paso de [Encender](../infra/kubernetes/aws/encender-y-apagar.md#encender)).
+- **Si aplicaste `08-notifications.yaml`**, vuelve a poner la dirección pública en los correos (paso 8 de [Encender](../infra/kubernetes/aws/encender-y-apagar.md#encender)).
 
 ## Si algo falla
 
