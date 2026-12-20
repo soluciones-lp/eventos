@@ -42,6 +42,67 @@ flowchart LR
 | PostgreSQL | StatefulSet con disco | `ClusterIP` | No |
 | Mailpit | Deployment | `ClusterIP` | No |
 
+## Cómo funciona cada pieza
+
+### De los archivos al clúster
+
+```mermaid
+flowchart LR
+  E["eksctl"] -->|"cluster.yaml"| K["Clúster EKS<br/>y su máquina"]
+  P["preparar.sh"] -->|"Contraseñas, permiso<br/>de descarga y tablas"| K
+  Y["kubectl apply"] -->|"Los 10 archivos YAML"| K
+  G[("GitHub Packages<br/>imágenes firmadas")] -->|Descarga| K
+  K --> R["11 Pods en marcha"]
+```
+
+### Deployment: mantiene las copias
+
+```mermaid
+flowchart LR
+  D["Deployment:<br/>quiero 2 copias de web"] --> C{"¿Cuántas hay?"}
+  C -->|2| OK["No hace nada"]
+  C -->|"1: un Pod se cayó"| N["Crea otro Pod"]
+  N --> C
+```
+
+Kubernetes repite esta comparación todo el tiempo. Por eso, al borrar un Pod, aparece otro.
+
+### Service: una dirección fija
+
+```mermaid
+flowchart LR
+  I([Internet]) --> LB["Service web<br/>LoadBalancer"]
+  LB --> W1["Pod web 1"]
+  LB --> W2["Pod web 2"]
+  W1 & W2 -->|"http://auth:3001"| SA["Service auth<br/>ClusterIP"]
+  SA --> A["Pod auth"]
+  I -.-x|"Sin acceso"| SA
+```
+
+Un Pod nuevo recibe otra dirección IP. El Service conserva siempre el mismo nombre y envía las peticiones a los Pods que estén listos.
+
+### Probes: las tres comprobaciones
+
+```mermaid
+flowchart LR
+  S["Arranque<br/>(startup)"] -->|Ya arrancó| R["Disponibilidad<br/>(readiness)"]
+  S -->|Ya arrancó| L["Funcionamiento<br/>(liveness)"]
+  R -->|Falla| R1["Deja de recibir peticiones,<br/>sin reiniciarse"]
+  L -->|Falla| L1["Se reinicia<br/>el contenedor"]
+```
+
+### Configuración, contraseñas y discos
+
+```mermaid
+flowchart LR
+  CM["ConfigMap:<br/>Nginx y tablas"] --> P["Pods"]
+  SE["Secret:<br/>contraseñas"] --> P
+  P <--> PV["PVC:<br/>pide un disco"]
+  PV --> D[("Disco de AWS")]
+```
+
+Al borrar un Pod, su disco se conserva y se conecta al Pod nuevo.
+
 ## Cómo se cumple cada requisito
 
 | Requisito de la guía | Cómo se resolvió |

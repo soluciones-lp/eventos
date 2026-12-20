@@ -1,34 +1,76 @@
 # Punto 7. Scanners de seguridad
 
-**Qué se pidió:** aplicar Semgrep, Trivy y Hadolint, y buscar otros scanners.
+**Qué se pidió:** usar tres scanners: Semgrep, Grype y Gitleaks. La lista inicial incluía Trivy y Hadolint; el ingeniero pidió después dejar solo estos tres.
 
-**Resultado:** los tres, más **Gitleaks**, se ejecutan en los 8 pipelines con cada push a `develop`. Si encuentran algo grave, la imagen no se publica.
+**Resultado:** los tres se ejecutan en los 8 pipelines con cada push a `develop`. Si encuentran algo grave, la imagen no se publica.
 
 ## Qué revisa cada uno
 
 | Scanner | Qué revisa | Cuándo detiene el pipeline |
 |---|---|---|
-| [Hadolint](https://github.com/hadolint/hadolint) | Buenas prácticas del Dockerfile | Avisos de nivel *warning* o superior |
 | [Semgrep](https://semgrep.dev) | Errores de seguridad en nuestro código | Hallazgos de severidad *ERROR* |
-| [Trivy](https://trivy.dev) | Fallos conocidos en las dependencias y en la imagen | *HIGH* o *CRITICAL* que ya tienen corrección |
-| [Gitleaks](https://github.com/gitleaks/gitleaks) (adicional) | Contraseñas y claves subidas por error | Cualquier hallazgo |
+| [Grype](https://github.com/anchore/grype) | Fallos conocidos en las dependencias y en la imagen | *HIGH* o *CRITICAL* que ya tienen corrección |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) | Contraseñas y claves subidas por error | Cualquier hallazgo |
 
-**Por qué Gitleaks:** está especializado en contraseñas y claves, que no son el objetivo de los otros tres. Además revisa los commits antiguos, donde una clave sigue visible aunque después se haya borrado del archivo.
+**Por qué se complementan:** Semgrep mira el código que escribimos, Grype lo que usamos de otros y Gitleaks las contraseñas y claves. Gitleaks además revisa los commits antiguos, donde una clave sigue visible aunque después se haya borrado del archivo.
+
+## Cómo funciona cada uno
+
+### Semgrep: nuestro código
+
+```mermaid
+flowchart LR
+  C["Código del servicio"] --> S
+  R["Reglas públicas<br/>(p/default)"] --> S["Semgrep compara el código<br/>con patrones inseguros"]
+  S --> Q{"¿Hallazgo de<br/>severidad ERROR?"}
+  Q -->|No| OK["Continúa"]
+  Q -->|Sí| X["Detiene el pipeline"]
+```
+
+Lee el código sin ejecutarlo. No busca solo texto: entiende la estructura del lenguaje. Por ejemplo, reconoce una consulta SQL armada con texto variable.
+
+### Grype: dependencias e imagen
+
+```mermaid
+flowchart LR
+  D["Código:<br/>lista de dependencias"] --> L
+  I["Imagen:<br/>programas instalados"] --> L["Hace la lista de<br/>paquetes y versiones"]
+  L --> G["Grype compara"]
+  B[("Base de fallos<br/>conocidos")] --> G
+  G --> Q{"¿HIGH o CRITICAL<br/>con corrección?"}
+  Q -->|No| OK["Continúa"]
+  Q -->|Sí| X["Detiene el pipeline"]
+```
+
+No analiza nuestro código. Mira qué versión usamos de cada paquete y si alguien ya publicó un fallo de esa versión.
+
+### Gitleaks: contraseñas y claves
+
+```mermaid
+flowchart LR
+  H["Todos los commits,<br/>también los antiguos"] --> G["Gitleaks busca textos<br/>con forma de clave"]
+  E[".gitleaks.toml<br/>(excepciones)"] --> G
+  G --> Q{"¿Encontró<br/>alguna?"}
+  Q -->|No| OK["Continúa"]
+  Q -->|Sí| X["Detiene el pipeline"]
+```
+
+En el reporte, la clave encontrada sale tapada para no volver a mostrarla.
 
 ## Dónde corren
 
 ```mermaid
 flowchart LR
   subgraph S["Trabajo: seguridad"]
-    H[Hadolint] --> G[Semgrep] --> L[Gitleaks] --> T[Trivy: dependencias]
+    G[Semgrep] --> L[Gitleaks] --> T[Grype: dependencias]
   end
   subgraph C["Trabajo: ci"]
-    B[Construir imagen] --> I[Trivy: imagen] --> P[Probar]
+    B[Construir imagen] --> I[Grype: imagen] --> P[Probar]
   end
   S --> C --> F["Trabajo: publicar"]
 ```
 
-Trivy se usa dos veces: sobre las dependencias, antes de construir, y sobre la imagen terminada, porque la imagen base también puede traer fallos. En el trabajo `seguridad` se ejecutan los cuatro aunque uno falle, para ver todos los problemas juntos.
+Grype se usa dos veces: sobre las dependencias, antes de construir, y sobre la imagen terminada, porque la imagen base también puede traer fallos. En el trabajo `seguridad` se ejecutan los tres aunque uno falle, para ver todos los problemas juntos.
 
 Cada scanner corre en su propio contenedor, con la versión fijada por digest (la huella de la imagen). Así siempre se ejecuta exactamente la misma.
 
@@ -46,6 +88,11 @@ Cada scanner corre en su propio contenedor, con la versión fijada por digest (l
 
 Todos se corrigieron actualizando las versiones. Después se repitió la compra completa para comprobar que nada se había roto.
 
+Estos fallos se encontraron con Trivy, el scanner que se usaba entonces. Al cambiar a Grype se hicieron dos comprobaciones:
+
+- **Con las versiones actuales**, los 8 servicios pasan. Solo queda un aviso de gravedad media en `python-dotenv` (events y tickets), que no detiene el pipeline.
+- **Con versiones antiguas**, Grype detecta los fallos de la tabla y responde con error, salvo los de pgx (ver [Límites](#límites)).
+
 ## Falsos positivos
 
 Un scanner también avisa de cosas que no son un problema. Los que aparecieron están justificados en el código:
@@ -60,12 +107,17 @@ En **Actions**, abre la última ejecución de cualquier servicio: cada scanner e
 Para ejecutarlos en la PC, desde la carpeta de un servicio:
 
 ```bash
-docker run --rm -v "${PWD}:/src:ro" -w /src hadolint/hadolint:v2.17.0-alpine hadolint Dockerfile
-docker run --rm -v "${PWD}:/src:ro" aquasec/trivy:0.77.0 fs --scanners vuln --severity HIGH,CRITICAL /src
+docker run --rm -v "${PWD}:/src:ro" -w /src semgrep/semgrep:1.188.0 semgrep scan --config p/default --metrics=off --severity ERROR
+docker run --rm -v "${PWD}:/src:ro" zricethezav/gitleaks:v8.30.1 git /src --no-banner --redact
+docker run --rm -v "${PWD}:/src:ro" -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db anchore/grype:v0.124.0 dir:/src --only-fixed --fail-on high
 ```
+
+La primera vez, Grype tarda unos minutos porque descarga su base de fallos conocidos, que ocupa unos 4 GB. Queda guardada en el volumen `grype-db`; se borra con `docker volume rm grype-db`.
 
 ## Límites
 
 - **Un pipeline puede fallar sin que nadie cambie nada**, cuando se publica un fallo nuevo en una dependencia. Se resuelve actualizándola.
 - **Queda un fallo conocido en Vite**, la herramienta con la que se programa la web. No llega a la imagen final; corregirlo exige pasar a una versión mayor.
+- **Ningún scanner lo ve todo.** Grype no informa los dos fallos críticos que Trivy encontró en la versión antigua de pgx (CVE-2026-33815 y CVE-2026-33816). Nuestro código ya usa una versión corregida.
+- **Ya no se revisan las buenas prácticas del Dockerfile**, que era el trabajo de Hadolint.
 - **Los scanners solo detectan problemas conocidos.** Para vigilar lo que ocurre con el sistema en marcha está Falco ([punto 8](punto-8-firma-compose-y-falco.md)).

@@ -24,6 +24,33 @@ Interpretamos "Falcon" como [Falco](https://falco.org), la herramienta libre de 
 3. Cosign firma la imagen con esa identidad y deja constancia en un registro público.
 4. El pipeline verifica la firma, y solo entonces mueve la etiqueta `develop` a esa imagen.
 
+```mermaid
+sequenceDiagram
+  participant P as Pipeline
+  participant G as GitHub
+  participant S as Sigstore
+  participant R as GitHub Packages
+  P->>R: Publica la imagen
+  P->>G: ¿Quién soy?
+  G-->>P: Identidad: repositorio, pipeline y rama
+  P->>S: Cosign presenta esa identidad
+  S-->>P: Certificado que dura unos minutos
+  P->>R: Guarda la firma junto a la imagen
+  P->>S: Anota la firma en el registro público
+  P->>R: Verifica la firma y mueve la etiqueta develop
+```
+
+Al verificar desde cualquier PC, Cosign hace estas comprobaciones:
+
+```mermaid
+flowchart LR
+  V["cosign verify"] --> A{"¿Hay una firma<br/>para esta imagen exacta?"}
+  A -->|Sí| B{"¿La hizo nuestro<br/>pipeline?"}
+  B -->|Sí| OK["Firma válida"]
+  A -->|No| X["Rechazada"]
+  B -->|No| X
+```
+
 Como no hay una clave guardada, no hay clave que se pueda robar. Se firma el digest (la huella exacta de la imagen) y no la etiqueta, porque una etiqueta puede pasar a apuntar a otra imagen.
 
 **Cómo comprobarlo.** Necesitas Cosign (`winget install Sigstore.Cosign --rename cosign`) y una sesión en `ghcr.io`, porque las imágenes son privadas. El comando va en una sola línea:
@@ -44,6 +71,19 @@ Si en la identidad se escribe otro repositorio, por ejemplo `entradasya-web`, Co
 docker compose up -d
 ```
 
+```mermaid
+flowchart TD
+  Y["docker-compose.yml + .env"] --> U["docker compose up -d"]
+  U --> PG["PostgreSQL"]
+  U --> M["Mailpit"]
+  PG -->|"Cuando está listo"| S["auth, events, orders,<br/>payments, tickets, checkin"]
+  M --> N["notifications"]
+  S --> W["web"]
+  W --> P(["Puerto publicado<br/>para los usuarios"])
+```
+
+Las flechas muestran el orden de arranque.
+
 - **Construye desde los 8 repositorios**, que deben estar clonados en la carpeta `repos`, junto a este proyecto.
 - **Respeta el orden:** los servicios que usan la base de datos esperan a que PostgreSQL esté listo.
 - **Una sola entrada:** los usuarios llegan por `web`. Los otros servicios no publican puertos. Mailpit publica el 8025 para ver los correos.
@@ -55,6 +95,19 @@ docker compose up -d
 ## 3. Falco
 
 Los scanners revisan la imagen **antes** de usarla. Falco vigila los contenedores **mientras corren**: observa lo que le piden al sistema operativo y avisa si algo no es normal. Detecta y avisa; no bloquea.
+
+```mermaid
+flowchart LR
+  C["Contenedores de<br/>EntradasYa"] -->|Cada acción| K["Kernel de Linux"]
+  K -->|Las observa| F["Falco"]
+  R["Reglas de Falco<br/>+ la nuestra"] --> F
+  F --> Q{"¿Coincide con<br/>una regla?"}
+  Q -->|No| N["No hace nada"]
+  Q -->|Sí| S["Falcosidekick<br/>(reparte las alertas)"]
+  S --> P["Panel web<br/>puerto 2802"]
+```
+
+Todo lo que hace un contenedor, como abrir un archivo o ejecutar un programa, pasa por el kernel, el núcleo del sistema operativo. Falco mira desde ahí, así que no hay que cambiar ni instalar nada en los servicios.
 
 | Acción de prueba | Resultado |
 |---|---|

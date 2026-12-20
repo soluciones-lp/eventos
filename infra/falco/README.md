@@ -1,6 +1,6 @@
 # Falco: vigilancia de los contenedores de EntradasYa
 
-Los scanners del pipeline (Trivy, Semgrep, Hadolint y Gitleaks) revisan la imagen **antes** de usarla. [Falco](https://falco.org) vigila lo que hacen los contenedores **mientras corren**: observa las llamadas al sistema desde el kernel y avisa cuando algo no es normal. Detecta y avisa; no bloquea.
+Los scanners del pipeline (Semgrep, Grype y Gitleaks) revisan la imagen **antes** de usarla. [Falco](https://falco.org) vigila lo que hacen los contenedores **mientras corren**: observa las llamadas al sistema desde el kernel y avisa cuando algo no es normal. Detecta y avisa; no bloquea.
 
 | Archivo | Qué es |
 |---|---|

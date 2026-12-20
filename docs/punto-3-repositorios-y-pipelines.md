@@ -27,6 +27,18 @@ Está en `.github/workflows/ci.yml` de cada repositorio y tiene tres trabajos. S
 | `ci` | Construye la imagen, la escanea, la arranca y comprueba que responde |
 | `publicar` | Publica esa misma imagen en GitHub Packages y la firma ([punto 8](punto-8-firma-compose-y-falco.md)) |
 
+```mermaid
+flowchart TD
+  P["Push a develop"] --> S["1. seguridad"]
+  S -->|Pasa| C["2. ci"]
+  C -->|Pasa| PU["3. publicar"]
+  PU --> G[("GitHub Packages:<br/>imagen firmada")]
+  S -.->|Guarda| A1["Artifact:<br/>seguridad-codigo"]
+  C -.->|Guarda| A2["Artifacts: imagen,<br/>paquete y seguridad-imagen"]
+```
+
+GitHub presta una máquina Linux nueva a cada trabajo y la borra al terminar. Por eso los archivos que hay que conservar se guardan como artifacts.
+
 Lo que activa el pipeline:
 
 ```yaml
@@ -65,3 +77,15 @@ docker load -i auth-imagen.tar.gz
 ## Cómo llega un cambio al servidor
 
 El pipeline de cada servicio no toca el servidor. Para desplegar, se fusiona `develop` en `main` y después se ejecuta **Actions → Desplegar** en este repositorio, eligiendo el servicio. Los pasos están en [infra/ubuntu](../infra/ubuntu/README.md).
+
+```mermaid
+flowchart LR
+  D["develop"] -->|Se fusiona| M["main"] --> R["Actions → Desplegar<br/>(se elige el servicio)"]
+  R --> RU["Runner propio<br/>en el servidor Ubuntu"]
+  RU --> I["instalar.sh instala<br/>y reinicia el servicio"]
+  I --> H{"¿Responde<br/>/health?"}
+  H -->|Sí| OK["Despliegue correcto"]
+  H -->|No| E["Pipeline en rojo"]
+```
+
+Un **runner** es el programa que ejecuta los trabajos de GitHub Actions. El del servidor se conecta a GitHub y espera órdenes, así que no hay que abrir el servidor a Internet.

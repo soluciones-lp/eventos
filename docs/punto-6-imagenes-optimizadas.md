@@ -38,6 +38,19 @@ RUN apk upgrade --no-cache && apk add --no-cache nodejs && adduser -D -H appuser
 COPY --from=deps /app/node_modules ./node_modules
 ```
 
+```mermaid
+flowchart LR
+  subgraph E1["Etapa 1: se descarta"]
+    N["Node.js + npm"] --> NM["node_modules"]
+  end
+  subgraph E2["Etapa 2: imagen final"]
+    A["Alpine + Node.js"]
+    M["node_modules"]
+    S["Código del servicio"]
+  end
+  NM -->|"COPY --from=deps"| M
+```
+
 **2. Bases mínimas.**
 
 | Servicios | Base final | Por qué |
@@ -49,6 +62,13 @@ COPY --from=deps /app/node_modules ./node_modules
 **3. Solo dependencias de producción.** `npm ci --omit=dev` deja fuera las herramientas de desarrollo.
 
 **4. Orden de las capas.** Primero se copia la lista de dependencias y después el código. Si solo cambia el código, Docker reutiliza las dependencias ya instaladas y construye más rápido.
+
+```mermaid
+flowchart TD
+  L1["Imagen base<br/>se reutiliza"] --> L2["COPY package.json<br/>se reutiliza"]
+  L2 --> L3["Instalar dependencias (lo más lento)<br/>se reutiliza"]
+  L3 --> L4["COPY src<br/><b>se rehace: aquí cambió el código</b>"]
+```
 
 **5. Caché fuera de la imagen.** `RUN --mount=type=cache` guarda las descargas de npm, pip y Go en la PC, no en la imagen.
 

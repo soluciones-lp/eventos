@@ -14,6 +14,25 @@
 
 Los tres están en la red `red-web` y usan el volumen `datos-web`.
 
+```mermaid
+flowchart LR
+  B([Navegador])
+  subgraph PC["La PC, con Docker"]
+    subgraph R["Red red-web"]
+      N["web-nginx<br/>puerto 80"]
+      A["web-apache<br/>puerto 80"]
+      T["web-tomcat<br/>puerto 8080"]
+    end
+    V[("Volumen datos-web<br/>la página")]
+  end
+  B -->|8181| N
+  B -->|8182| A
+  B -->|8183| T
+  N <-->|Lee y escribe| V
+  V -->|Solo lectura| A
+  V -->|Solo lectura| T
+```
+
 ## Los comandos
 
 ```bash
