@@ -2,7 +2,7 @@
 
 **Qué se pidió:** un repositorio por servicio, un pipeline para cada uno que se ejecute al hacer push en la rama `develop`, y que cada pipeline genere sus artifacts.
 
-**Resultado:** 8 repositorios privados en la organización `soluciones-lp`, cada uno con su pipeline de GitHub Actions y 4 artifacts por ejecución.
+**Resultado:** 8 repositorios públicos en la organización `soluciones-lp`, cada uno con su pipeline de GitHub Actions y 4 artifacts por ejecución.
 
 ## Los repositorios
 
@@ -13,7 +13,7 @@ Cada uno tiene dos ramas:
 | Rama | Para qué |
 |---|---|
 | `develop` | Donde se trabaja. Cada push ejecuta el pipeline |
-| `main` | La versión estable, la que se instala en el servidor |
+| `main` | La versión estable |
 
 Este repositorio, `eventos`, guarda lo que comparten: contratos, Docker Compose, despliegue y documentos. No tiene rama `develop`.
 
@@ -74,18 +74,17 @@ Para usar la imagen descargada, descomprime el `.zip` y cárgala:
 docker load -i auth-imagen.tar.gz
 ```
 
-## Cómo llega un cambio al servidor
-
-El pipeline de cada servicio no toca el servidor. Para desplegar, se fusiona `develop` en `main` y después se ejecuta **Actions → Desplegar** en este repositorio, eligiendo el servicio. Los pasos están en [infra/ubuntu](../infra/ubuntu/README.md).
+## Cómo llega un cambio a Kubernetes
 
 ```mermaid
 flowchart LR
-  D["develop"] -->|Se fusiona| M["main"] --> R["Actions → Desplegar<br/>(se elige el servicio)"]
-  R --> RU["Runner propio<br/>en el servidor Ubuntu"]
-  RU --> I["instalar.sh instala<br/>y reinicia el servicio"]
-  I --> H{"¿Responde<br/>/health?"}
-  H -->|Sí| OK["Despliegue correcto"]
-  H -->|No| E["Pipeline en rojo"]
+  D["Push a develop"] --> P["Pipeline del servicio"]
+  P --> G[("GitHub Packages:<br/>imagen firmada")]
+  G --> Y["Se pone la versión<br/>nueva en el YAML"]
+  Y --> K["kubectl apply"]
+  K --> A["Clúster de AWS"]
 ```
 
-Un **runner** es el programa que ejecuta los trabajos de GitHub Actions. El del servidor se conecta a GitHub y espera órdenes, así que no hay que abrir el servidor a Internet.
+El pipeline termina al publicar la imagen. El despliegue en AWS se hace a mano, indicando la versión exacta: los pasos están en [actualizar-aws.md](actualizar-aws.md).
+
+Los trabajos corren en las máquinas de GitHub, no en una nuestra. Por eso los repositorios pueden ser públicos sin riesgo para nuestros equipos.

@@ -14,7 +14,7 @@ El README del curso (sección 8) pide que **cada grupo lleve una bitácora con l
 | [notifications.md](notifications.md) | Grupo 7 | Grupo 7 |
 | [checkin.md](checkin.md) | Grupo 8 | Grupo 8 |
 
-Las entradas del 17/11/2026 corresponden al desarrollo local en Windows. **El despliegue en el servidor Ubuntu todavía no empezó:** cada archivo tiene una sección "Despliegue" vacía para completarla.
+Las entradas del 17/11/2026 corresponden al desarrollo local en Windows. El despliegue de la versión 1 en Ubuntu está en [general.md](general.md). El despliegue actual es en Kubernetes, y sus problemas están en [docs/kubernetes.md](../docs/kubernetes.md#problemas-que-resolvimos).
 
 ## Cómo registrar un problema
 

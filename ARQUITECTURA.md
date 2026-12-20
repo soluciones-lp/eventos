@@ -1,5 +1,7 @@
 # Arquitectura de EntradasYa v1
 
+> Describe la versión 1, instalada en un servidor Ubuntu. La comunicación entre los servicios sigue igual; lo que cambió es dónde corren. Para el despliegue actual, ver [docs/kubernetes.md](docs/kubernetes.md).
+
 Cómo se conectan Nginx, los 7 servicios y sus bases de datos, qué pasa en una compra y cómo comprobar que Nginx funciona.
 
 > Los diagramas usan [Mermaid](https://mermaid.js.org/). GitHub los dibuja automáticamente. En VS Code, instala la extensión "Markdown Preview Mermaid Support" para verlos en la vista previa.
@@ -197,4 +199,4 @@ cat /etc/nginx/sites-available/entradasya
 | 5432 | PostgreSQL | No |
 | 1025 / 8025 | Mailpit (SMTP / bandeja web) | Solo la bandeja, para revisar los correos de prueba |
 
-Más detalles: [contratos/00-acuerdos-globales.md](contratos/00-acuerdos-globales.md) (reglas comunes) y [infra/ubuntu/README.md](infra/ubuntu/README.md) (instalación en Ubuntu).
+Más detalles: [contratos/00-acuerdos-globales.md](contratos/00-acuerdos-globales.md) (reglas comunes) y [infra/ubuntu/README.md](infra/ubuntu/README.md) (instalación de la versión 1).

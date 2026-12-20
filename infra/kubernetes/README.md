@@ -35,7 +35,7 @@ kubectl config current-context
 kubectl get nodes
 ```
 
-**2. Crea un token para descargar las imágenes.** Son privadas. En GitHub: **Settings → Developer settings → Personal access tokens → Tokens (classic)**, solo con el permiso `read:packages`. Escríbelo así, para que no quede en el historial:
+**2. Crea un token para descargar las imágenes.** Los repositorios son públicos, pero las imágenes siguen siendo privadas. En GitHub: **Settings → Developer settings → Personal access tokens → Tokens (classic)**, solo con el permiso `read:packages`. Escríbelo así, para que no quede en el historial:
 
 ```bash
 export GHCR_USER=tu-usuario-de-github
