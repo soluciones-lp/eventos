@@ -9,7 +9,7 @@ Plataforma para vender entradas de eventos, dividida en 8 microservicios.
 |---|---|---|
 | Versión 1 | Sin contenedores, en un servidor Ubuntu | Histórica: ya no se usa |
 | Docker | Un contenedor por servicio, con Docker Compose | Para probar en una PC |
-| **Kubernetes** | **Clúster en AWS, con las imágenes firmadas** | **Es el despliegue actual** |
+| **Kubernetes** | **Clúster en AWS. Cada push que pasa los controles se despliega solo** | **Es el despliegue actual** |
 
 ## Dónde está cada cosa
 

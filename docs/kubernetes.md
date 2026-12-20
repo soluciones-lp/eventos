@@ -51,9 +51,26 @@ flowchart LR
   E["eksctl"] -->|"cluster.yaml"| K["Clúster EKS<br/>y su máquina"]
   P["preparar.sh"] -->|"Contraseñas, permiso<br/>de descarga y tablas"| K
   Y["kubectl apply"] -->|"Los 10 archivos YAML"| K
+  V["activar-despliegue.sh"] -->|"Acceso de los pipelines<br/>y últimas versiones"| K
   G[("GitHub Packages<br/>imágenes firmadas")] -->|Descarga| K
   K --> R["11 Pods en marcha"]
 ```
+
+### Del push a la web pública
+
+Con el clúster ya creado, los cambios de los servicios llegan solos:
+
+```mermaid
+flowchart LR
+  P["Push a develop"] --> S["Scanners<br/>y pruebas"]
+  S --> F["Imagen publicada<br/>y firmada"]
+  F --> D["El pipeline pone la<br/>imagen en el Deployment"]
+  D --> N["Arranca el Pod nuevo"]
+  N -->|Arrancó| OK["Se quita el Pod viejo"]
+  N -->|No arrancó| V["Sigue la versión<br/>anterior"]
+```
+
+En `tickets` el orden es distinto: primero se quita el Pod viejo, porque los dos no pueden compartir el disco. Los detalles y el permiso que usa GitHub están en [actualizar-aws.md](actualizar-aws.md).
 
 ### Deployment: mantiene las copias
 
