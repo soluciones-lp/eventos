@@ -17,6 +17,8 @@ Para grabar el video de la entrega: [guion-video.md](guion-video.md).
 
 Para crear y borrar el clúster de AWS: [encender-y-apagar.md](../infra/kubernetes/aws/encender-y-apagar.md).
 
+Para llevar a AWS un cambio de un servicio: [actualizar-aws.md](actualizar-aws.md).
+
 El punto 2 es una investigación aparte y no forma parte de este proyecto.
 
 ## Cómo se conectan los puntos
