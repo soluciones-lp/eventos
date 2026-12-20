@@ -14,6 +14,49 @@
 
 **Por qué se complementan:** Semgrep mira el código que escribimos, Grype lo que usamos de otros y Gitleaks las contraseñas y claves. Gitleaks además revisa los commits antiguos, donde una clave sigue visible aunque después se haya borrado del archivo.
 
+## Cómo funciona cada uno
+
+### Semgrep: nuestro código
+
+```mermaid
+flowchart LR
+  C["Código del servicio"] --> S
+  R["Reglas públicas<br/>(p/default)"] --> S["Semgrep compara el código<br/>con patrones inseguros"]
+  S --> Q{"¿Hallazgo de<br/>severidad ERROR?"}
+  Q -->|No| OK["Continúa"]
+  Q -->|Sí| X["Detiene el pipeline"]
+```
+
+Lee el código sin ejecutarlo. No busca solo texto: entiende la estructura del lenguaje. Por ejemplo, reconoce una consulta SQL armada con texto variable.
+
+### Grype: dependencias e imagen
+
+```mermaid
+flowchart LR
+  D["Código:<br/>lista de dependencias"] --> L
+  I["Imagen:<br/>programas instalados"] --> L["Hace la lista de<br/>paquetes y versiones"]
+  L --> G["Grype compara"]
+  B[("Base de fallos<br/>conocidos")] --> G
+  G --> Q{"¿HIGH o CRITICAL<br/>con corrección?"}
+  Q -->|No| OK["Continúa"]
+  Q -->|Sí| X["Detiene el pipeline"]
+```
+
+No analiza nuestro código. Mira qué versión usamos de cada paquete y si alguien ya publicó un fallo de esa versión.
+
+### Gitleaks: contraseñas y claves
+
+```mermaid
+flowchart LR
+  H["Todos los commits,<br/>también los antiguos"] --> G["Gitleaks busca textos<br/>con forma de clave"]
+  E[".gitleaks.toml<br/>(excepciones)"] --> G
+  G --> Q{"¿Encontró<br/>alguna?"}
+  Q -->|No| OK["Continúa"]
+  Q -->|Sí| X["Detiene el pipeline"]
+```
+
+En el reporte, la clave encontrada sale tapada para no volver a mostrarla.
+
 ## Dónde corren
 
 ```mermaid

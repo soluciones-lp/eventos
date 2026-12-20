@@ -19,6 +19,31 @@
 
 Los apoyan dos programas: **PostgreSQL**, con una base de datos por servicio que guarda datos (seis en total), y **Mailpit**, que recibe los correos de prueba sin enviarlos de verdad.
 
+## Cómo se conectan
+
+```mermaid
+flowchart LR
+  U([Organizador, cliente<br/>y portero]) --> W["web<br/>(pantallas + Nginx)"]
+  subgraph I["Red interna"]
+    A[auth]
+    E[events]
+    O[orders]
+    T[tickets]
+    C[checkin]
+    P[payments]
+    N[notifications]
+    M[Mailpit]
+    DB[("PostgreSQL<br/>6 bases")]
+  end
+  W --> A & E & O & T & C
+  O --> E & P & T & N
+  C --> T
+  N --> M
+  A & E & O & P & T & C -.-> DB
+```
+
+Las líneas continuas son peticiones HTTP, salvo el correo hacia Mailpit. Las punteadas son las conexiones a la base de datos.
+
 ## Cómo funciona una compra
 
 ```mermaid
@@ -44,6 +69,35 @@ Todas las peticiones del cliente entran por Nginx, en el servicio `web`.
 - **El correo falla:** la compra sigue siendo válida.
 
 En la puerta, `checkin` pregunta a `tickets` si el código es válido y registra el ingreso. Rechaza un código inexistente, de otro evento o ya usado.
+
+```mermaid
+sequenceDiagram
+  actor Portero
+  participant checkin
+  participant tickets
+  Portero->>checkin: Código de la entrada
+  checkin->>tickets: ¿Es válido para este evento?
+  tickets-->>checkin: Sí o no
+  alt Válido y sin usar
+    checkin-->>Portero: Ingreso permitido
+  else Inexistente, de otro evento o ya usado
+    checkin-->>Portero: Ingreso rechazado
+  end
+```
+
+### La sesión (JWT)
+
+```mermaid
+sequenceDiagram
+  actor Usuario
+  participant auth
+  participant orders
+  Usuario->>auth: Correo y contraseña
+  auth-->>Usuario: Token firmado, con su rol
+  Usuario->>orders: Comprar, con el token
+  Note over orders: Comprueba la firma y el rol<br/>sin preguntar a auth
+  orders-->>Usuario: Respuesta
+```
 
 ## Decisiones principales
 

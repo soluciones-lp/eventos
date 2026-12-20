@@ -10,6 +10,17 @@
 - Un **contenedor** es esa imagen en ejecución.
 - El **Dockerfile** es la receta para construir la imagen.
 
+```mermaid
+flowchart LR
+  C["Código del servicio"] --> B
+  D["Dockerfile<br/>(la receta)"] --> B["docker build"]
+  B --> I["Imagen<br/>(el paquete)"]
+  I --> R["docker run"]
+  E["Variables de entorno<br/>(configuración)"] --> R
+  R --> K["Contenedor<br/>(en ejecución)"]
+  K <--> V[("Volumen<br/>(datos, si los necesita)")]
+```
+
 ## Las 8 imágenes
 
 | Imagen | Base de la imagen final | Puerto interno |
