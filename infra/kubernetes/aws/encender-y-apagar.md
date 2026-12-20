@@ -99,13 +99,19 @@ kubectl apply -n entradasya -f infra/kubernetes/
 kubectl get pods -n entradasya -w
 ```
 
-**6. Obtén la dirección pública.** Está en la columna `EXTERNAL-IP`. La web puede tardar unos minutos en abrir.
+**6. Activa el despliegue automático.** Da acceso a los pipelines de GitHub y pone la última versión de cada servicio. Termina con `Listo`.
+
+```bash
+bash infra/kubernetes/aws/activar-despliegue.sh
+```
+
+**7. Obtén la dirección pública.** Está en la columna `EXTERNAL-IP`. La web puede tardar unos minutos en abrir.
 
 ```bash
 kubectl get service web -n entradasya
 ```
 
-**7. Pon esa dirección en los correos.**
+**8. Pon esa dirección en los correos.**
 
 ```bash
 kubectl set env deployment/notifications -n entradasya WEB_URL=http://LA-DIRECCION

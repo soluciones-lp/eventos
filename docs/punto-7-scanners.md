@@ -2,7 +2,7 @@
 
 **Qué se pidió:** usar tres scanners: Semgrep, Grype y Gitleaks. La lista inicial incluía Trivy y Hadolint; el ingeniero pidió después dejar solo estos tres.
 
-**Resultado:** los tres se ejecutan en los 8 pipelines con cada push a `develop`. Si encuentran algo grave, la imagen no se publica.
+**Resultado:** los tres se ejecutan en los 8 pipelines con cada push a `develop`. Si encuentran algo grave, la imagen no se publica ni llega a AWS.
 
 ## Qué revisa cada uno
 
@@ -67,7 +67,7 @@ flowchart LR
   subgraph C["Trabajo: ci"]
     B[Construir imagen] --> I[Grype: imagen] --> P[Probar]
   end
-  S --> C --> F["Trabajo: publicar"]
+  S --> C --> F["Trabajo: publicar"] --> D["Trabajo: desplegar"]
 ```
 
 Grype se usa dos veces: sobre las dependencias, antes de construir, y sobre la imagen terminada, porque la imagen base también puede traer fallos. En el trabajo `seguridad` se ejecutan los tres aunque uno falle, para ver todos los problemas juntos.

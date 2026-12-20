@@ -126,15 +126,15 @@ Señalar `-p`, `--network` y `-v` al nombrarlos.
 >
 > Cada vez que alguien hace push en `develop`, se ejecuta un pipeline de GitHub Actions.
 
-**MOSTRAR:** `repos/entradasya-auth/.github/workflows/ci.yml`, líneas 5 a 8: `on: push: branches: [develop]`. Unos segundos, y pasar a https://github.com/soluciones-lp/entradasya-auth/actions y abrir la última ejecución en verde. Señalar las tres cajas: `seguridad`, `ci` y `publicar`.
+**MOSTRAR:** `repos/entradasya-auth/.github/workflows/ci.yml`, líneas 5 a 8: `on: push: branches: [develop]`. Unos segundos, y pasar a https://github.com/soluciones-lp/entradasya-auth/actions y abrir la última ejecución en verde. Señalar las cuatro cajas: `seguridad`, `ci`, `publicar` y `desplegar`.
 
-> Tiene tres trabajos, uno detrás de otro. El primero, seguridad, revisa el código. El segundo construye la imagen, la arranca y comprueba que responde. El tercero la publica y la firma. Si uno falla, los siguientes no se ejecutan: un error no llega a publicarse.
+> Tiene cuatro trabajos, uno detrás de otro. El primero, seguridad, revisa el código. El segundo construye la imagen, la arranca y comprueba que responde. El tercero la publica y la firma. El cuarto la despliega en AWS. Si uno falla, los siguientes no se ejecutan: un error detectado no llega a los usuarios.
 
 **HACER:** en esa misma página, bajar hasta **Artifacts**. Señalar `auth-imagen`, `auth-paquete`, `auth-seguridad-codigo` y `auth-seguridad-imagen`.
 
 > Al final, cada ejecución guarda cuatro artifacts, que son archivos para descargar: la imagen Docker, el paquete del servicio y dos reportes de seguridad. La imagen dura un día porque es la más pesada; los demás, siete.
 >
-> La ventaja es que nadie construye ni publica a mano. Todos los servicios pasan por el mismo proceso, siempre igual, y queda registrado quién hizo cada cambio.
+> La ventaja es que nadie construye, publica ni despliega a mano. Todos los servicios pasan por el mismo proceso, siempre igual, y queda registrado quién hizo cada cambio.
 >
 > En ese primer trabajo están los scanners, que explica Rosa.
 
@@ -246,12 +246,12 @@ Señalar `-p`, `--network` y `-v` al nombrarlos.
 
 ## Antes de grabar
 
-- [ ] **El día anterior o el mismo día:** relanzar el pipeline de `entradasya-auth` (Actions → CI auth → Run workflow), para que se vean los 4 artifacts. El de la imagen dura 1 día.
+- [ ] **El día anterior o el mismo día:** con el clúster de AWS **ya encendido y activado**, relanzar el pipeline de `entradasya-auth` (Actions → CI auth → Run workflow, rama `develop`). Así se ven los 4 artifacts y el trabajo `desplegar` actualizando AWS. El artifact de la imagen dura 1 día.
 - [ ] **Rosa:** los tres servidores web levantados y la página cambiada (pasos 1 a 4 de `practicas/servidor-web-docker.md`).
 - [ ] **Ruben:** EntradasYa levantada con Compose, en `infra/docker`.
 - [ ] **Vale:** la imagen `fpl3001/entradasya-auth:v4` en la PC donde se graba.
 - [ ] **Luis:** sesión en `ghcr.io` renovada (`docker login ghcr.io`), `cosign verify` probado y el panel de Falco encendido.
-- [ ] **Fernando:** clúster de AWS encendido al menos una hora antes (`infra/kubernetes/aws/encender-y-apagar.md`).
+- [ ] **Fernando:** clúster de AWS encendido al menos una hora antes, con todos los pasos de `infra/kubernetes/aws/encender-y-apagar.md`, incluido `activar-despliegue.sh`.
 - [ ] **En la web de AWS:** crear las tres cuentas y un evento publicado. La base empieza vacía.
 - [ ] Ensayar todo una vez con cronómetro.
 
@@ -273,6 +273,8 @@ Señalar `-p`, `--network` y `-v` al nombrarlos.
 | ¿Qué diferencia hay entre Deployment y StatefulSet? | El Deployment es para servicios que no guardan datos. El StatefulSet conserva el nombre y el disco de cada Pod |
 | ¿Por qué no usaron RabbitMQ? | Nuestros servicios se comunican por HTTP; no usamos colas |
 | ¿Qué pasa si se borra el Pod de la base de datos? | Kubernetes crea otro y le conecta el mismo disco. Los datos siguen |
+| ¿Cómo llega un cambio a producción? | Con un push a `develop`. Si pasa los scanners, las pruebas y la firma, el pipeline lo pone en AWS. Si la versión nueva no arranca, vuelve a la anterior |
+| ¿Guardan claves de AWS en GitHub? | No. El pipeline demuestra quién es y AWS le da un permiso temporal, que solo sirve para actualizar los servicios |
 | ¿Falco bloquea el ataque? | No. Detecta y avisa |
 | ¿Por qué la web no tiene HTTPS? | Necesita un dominio y un certificado. Es la siguiente mejora, y haría funcionar la cámara del check-in en la nube |
 | ¿Qué mejorarían para un sistema real? | HTTPS, varias máquinas en el clúster y una base de datos administrada con respaldos |
