@@ -21,6 +21,7 @@ Los 8 servicios, PostgreSQL y Mailpit en un clúster de Kubernetes. Sirve para A
 | [10-web.yaml](10-web.yaml) | Deployment, configuración de Nginx y Service público |
 | [aws/](aws/README.md) | Crear y borrar el clúster en AWS (EKS) |
 | [preparar.sh](preparar.sh) | Crea contraseñas, acceso a las imágenes y scripts de la base de datos |
+| [datos-de-prueba.sh](datos-de-prueba.sh) | Crea tres cuentas y un evento para la demostración |
 
 ## Desplegar
 
@@ -62,6 +63,12 @@ kubectl get service web -n entradasya
 
 ```bash
 kubectl set env deployment/notifications -n entradasya WEB_URL=http://LA-DIRECCION
+```
+
+**6. Carga los datos de prueba (opcional).** Crea tres cuentas y un evento publicado; están en la [guía de AWS](aws/encender-y-apagar.md#encender). Si abres la web con `port-forward`, añade la dirección al final, por ejemplo `http://localhost:8090`.
+
+```bash
+bash infra/kubernetes/datos-de-prueba.sh
 ```
 
 **Ver los correos.** Mailpit no es público. Este comando lo abre solo para tu PC, en http://localhost:8026:

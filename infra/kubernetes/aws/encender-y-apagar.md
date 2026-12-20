@@ -117,6 +117,20 @@ kubectl get service web -n entradasya
 kubectl set env deployment/notifications -n entradasya WEB_URL=http://LA-DIRECCION
 ```
 
+**9. Carga los datos de prueba.** La base empieza vacía. Este script crea tres cuentas y un evento publicado, con las mismas peticiones que hace la web. Termina con `Listo`.
+
+```bash
+bash infra/kubernetes/datos-de-prueba.sh
+```
+
+| Cuenta | Contraseña |
+|---|---|
+| `organizador@demo.com` | `demo12345` |
+| `cliente@demo.com` | `demo12345` |
+| `portero@demo.com` | `demo12345` |
+
+El evento es "Noche de Música Boliviana", con los sectores VIP (250 BOB, 50 cupos) y General (80 BOB, 300 cupos). La web es pública y la contraseña es conocida: no uses datos reales.
+
 Abre la dirección con `http://`. Si Chrome avisa de que el sitio no es seguro, elige continuar.
 
 ---
